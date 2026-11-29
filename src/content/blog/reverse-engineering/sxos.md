@@ -9,13 +9,38 @@ draft: false
 
 # Summary
 
-I've been working with the Nintendo Switch recently, so I wanted to look at Team Xecuter's SX OS, a paid custom firmware built mainly for piracy. To keep the length down, this post leaves out ROMMENU and the parts that are close copies of Atmosphère (sm and fs_mitm).
+I've been working with the Nintendo Switch recently, so I wanted to look at Team Xecuter's SX OS, a paid custom firmware built mainly for piracy. This post takes apart `boot.dat` V2.0.1, from the first BPMP stage to the code that runs inside Horizon. To keep the length down, it leaves out ROMMENU and the parts that are close copies of Atmosphère (sm and fs_mitm).
+
+The main findings:
+
+- **The real loader is launched from inside a Game Boy emulator.** payload80 runs a 32 KiB Game Boy ROM, and three hooks in the emulator do the actual work: they write a marker to `TPIDR_EL3`, swap a decoy boot descriptor for the real one, and start the next stage only if a PMU cycle count falls inside a fixed window. A second emulator, a Watara Supervision running a commercial game, is left running on the BPMP.
+- **A static dump leads to a decoy.** Without the descriptor swap, the bootloader loads a parallel chain that ends in a hello-world KIP. The decoy is also the only place with a working brick routine. The copies on the real path are stubs.
+- **The brick routine scrambles the BOOT0 BCTs and password-locks the eMMC.** The scramble is an XOR with a fixed LFSR stream and the password is fixed, so both steps should be reversible with external eMMC access.
+- **Every native layer is protected the same way.** Functions are decrypted one at a time through the Security Engine, with part of the AES counter computed on the TSEC Falcon by a small VM that runs permuted SH-4 code. Some call sites derive their constants from a hash of their own image, so a patched image produces garbage code about once every 64 passes. The loader logic itself runs in MIPS guests with permuted opcodes.
+- **The license is an RSA-2048 signature over the eMMC CID.** payload80 verifies it and zeroes an invalid one before handing it on. Most later stages only test whether the license is blank.
+- **Game-card emulation doesn't break any cryptography.** FS's random generator is patched to fill its buffer with `0x11`, which makes the host's half of the session key predictable.
+- **The kernel patches are Atmosphère's.** The kernel table and all 14 patches are byte-for-byte the ones in fusée.
 
 # Background
 
 SX OS came out in 2018. It booted through the Tegra X1 bootrom bug ([CVE-2018-6242](https://nvd.nist.gov/vuln/detail/CVE-2018-6242), "Fusée Gelée"), which Nintendo couldn't patch on early consoles. It shipped with the SX Pro injector dongle and needed a paid license. When Nintendo fixed the bug in newer hardware, Xecuter released modchips for the patched consoles.
 
 The project ended in 2020, when the [US Department of Justice indicted](https://www.justice.gov/usao-wdwa/pr/two-members-notorious-videogame-piracy-group-team-xecuter-custody) three of its members: Max Louarn (48, French), Yuanning Chen (35, Chinese) and Gary Bowser (51, Canadian; yes, really). Only Louarn and Bowser were arrested. Chen is presumably still free because China doesn't extradite to the US.
+
+Parts of SX OS have been examined in public before. In June 2018, shortly after release, Mike Heskin (hexkyz) [reported](https://wololo.net/2018/06/25/nintendo-switch-team-xecuters-sx-os-has-functionality-to-brick-your-console/) that it contained code meant to brick the console of anyone tampering with it. He and naehrwert also published an [unpacker](https://gist.github.com/hexkyz/cef102e45cea2cfba1350c7c42199983) for `boot.dat`, and this post uses its file names. As far as I know, there is no public write-up of the whole chain. This post follows V2.0.1 from stage2 to the Loader KIP: the emulators, the decoy chain, the obfuscation layers and the Horizon patches.
+
+## Method
+
+Static analysis was done in IDA with Hex-Rays. The self-decrypting chunks were decrypted statically, and the AArch64 layers were run under Unicorn with models of the Security Engine, the TSEC mailbox, `TIMERUS`, the PMU cycle counter and the SD and eMMC controllers.
+
+Where this post says something was seen in emulation, these limits apply:
+
+- Run lengths are counted in executed basic blocks.
+- `TIMERUS` and the PMU cycle counter are derived from the block count (0.02 µs and 12 cycles per block by default), so whether a timing check passes depends on those two rates. I didn't measure either window on hardware.
+- The TSEC is not emulated. Its mailbox is answered with `T` computed directly.
+- The harness only runs the AArch64 layers. The ARM32 layers (payload98 and its decoy) were read statically.
+- The CPU model runs below EL3 with the MMU off, and system-register accesses that fault are latched and skipped.
+- Every SD and eMMC command succeeds immediately. eMMC reads return zeros, and writes are captured.
 
 ## The Boot Chain
 
@@ -985,7 +1010,7 @@ void loader_main(struct desc *p98, struct desc *pA0) {
 
 The guest makes no host call after the patch. CPU0 stays in `step()` on the `j .` at `0x90000240`, and the BPMP leaves its loop for `0x98000000`. The instruction word is stored last, so the BPMP never runs a half-written patch.
 
-I emulated the real layer through the patch (block 810.7 M) and ran it 590 M blocks further. CPU0 wrote nothing more, and `0xA0000000` still held only the first-layer plaintext.
+I emulated the real layer through the patch (block 810.7 M) and ran it 590 M blocks further. CPU0 wrote nothing more, and `0xA0000000` still held only the first-layer plaintext. The harness doesn't run the BPMP, so this only rules out CPU0.
 
 payload98 is ARM32 code for the BPMP, another game-console emulator (below). With payloadA0's second layer removed (AES-128-CTR, key `474325E4147C63092E96EA693E7D1433`, counter `0414D05A071E83B3C64C3E61C8557255`), payloadA0 is a table of 0x30-byte records, `{size, offset, base, check, sha256}`:
 
@@ -998,7 +1023,7 @@ payload98 is ARM32 code for the BPMP, another game-console emulator (below). Wit
 | `0xBFE481A0` | `0xA2B0` | `firmware/kip_sm` | KIP `sm` |
 | `0xBFE52450` | `0x13380` | `firmware/kip_fsmitm` | KIP `y so salty` (fs_mitm) |
 
-File names follow the public unpacker. `kip_patcher` and `kernel_patcher` are misnomers.
+File names follow the [public unpacker](https://gist.github.com/hexkyz/cef102e45cea2cfba1350c7c42199983). `kip_patcher` and `kernel_patcher` are misnomers.
 
 The records start at offset 0, with no count:
 
@@ -1065,7 +1090,7 @@ u8 rd(u16 a) {
 }
 ```
 
-The register layout, bank arithmetic and `reset_6502` match Potator and Marat Fayzullin's M6502 core, which are likely the source.
+The register layout, bank arithmetic and `reset_6502` match [Potator](https://sourceforge.net/projects/potator/) and Marat Fayzullin's M6502 core, which are likely the source.
 
 payloadA0's second-layer counter and key sit in payload98's data, at `0x980B8130` and `0x980B8140`, directly after the ROM pointer and nine UART/SDMMC clock-and-reset descriptors (`0x980B8108..0x980B812C`). No instruction or pointer refers to them. The only read in that block is `main`'s load of the ROM pointer.
 
@@ -1102,7 +1127,7 @@ The decoy ARM32 layer (`0xB774C0`) is the same Supervision emulator running the 
 
 ### Self-decrypting chunks
 
-All five layers use the same scheme. A protected function is stored as AES-128-CTR ciphertext at image offset `X`. Each call site decrypts it to `X + 0x300000` through the SE (keyslot 12), calls it and then scrubs it.
+All five native layers (payload80, the real and decoy `0x90000000` layers, and the real and decoy ARM32 layers) use the same scheme. A protected function is stored as AES-128-CTR ciphertext at image offset `X`. Each call site decrypts it to `X + 0x300000` through the SE (keyslot 12), calls it and then scrubs it.
 
 Each call site embeds four 32-bit constants, `c0..c3`. `c0` and `c1` go to the TSEC Falcon (in `RM` and `OS`, command `0xBAE00001` in `MAILBOX0`) and come back transformed by a function `T`. `c2` makes a round trip through `MAILBOX1` unchanged, and `c3` never leaves the CPU. The CTR counter is `(T(c0,c1), c2, c3)`: four little-endian words read as one big-endian 128-bit value.
 
@@ -1181,7 +1206,9 @@ void T(u32 v[2], const u32 k[4]) {
 }
 ```
 
-Chunks can be nested. I followed them statically and every chunk decrypted without a failure: 116 in payload80, 34 in each `0x90000000` layer and 163 in each ARM32 layer.
+Chunks can be nested. I followed them statically and every chunk decrypted: 116 in payload80, 34 in each `0x90000000` layer and 163 in each ARM32 layer.
+
+AES-CTR has no integrity check, so the test is on the plaintext. An AArch64 chunk passes when at least 90% of the words in its first 0x1000 bytes decode as valid instructions; ciphertext decodes at roughly 35%. Almost any word decodes as ARM32, so the ARM32 layers are tested on entropy instead: the first 0x200 bytes must come in under 6.8 bits per byte. Where a site offers more than one candidate for `c0..c3`, the best-scoring one is kept.
 
 Keyslot 12 holds a different key in each kind of layer:
 
@@ -1334,7 +1361,7 @@ Each AArch64 layer, and the Loader KIP, contains an interpreter, `step(pc, state
 - Set-less-than-immediate is an unsigned compare against a zero-extended immediate.
 - One funct exits to a native service and then resumes, like `syscall`.
 
-Running single instructions through a layer's own interpreter recovers its permutation; the program can then be rewritten as standard MIPS.
+Running single instructions through a layer's own interpreter under Unicorn, and matching what changed against MIPS semantics, recovers its permutation; the program can then be rewritten as standard MIPS.
 
 | Guest | `step` | XOR table | Code |
 |---|---|---|---|
@@ -1534,7 +1561,7 @@ Each copy is XORed with the same keystream, because the LFSR is reseeded on ever
 
 The XOR is its own inverse and the password is known, so with external eMMC access both steps should be reversible.
 
-I confirmed the behavior in emulation with `TPIDR_EL3` set to `0xA3590245`. I didn't check the zero-byte precondition in step 2 against a real BOOT0 dump.
+I confirmed the behavior in emulation with `TPIDR_EL3` set to `0xA3590245`, by logging every command the guest sent to the eMMC model. The model returns zeros for every read, so the zero-byte test in step 2 always passed there. I didn't check it against a real BOOT0 dump.
 
 ## Patching Horizon
 
@@ -1602,7 +1629,7 @@ Only the exit pattern is required. If the stub pattern isn't found, package1ldr 
 
 **Stage B** is entered from package1ldr once PK11 has been decrypted. It checks for `'PK11'` at `0x40014000` first.
 
-- Re-runs the pinmux, I2C, PMIC and SDRAM configuration. The sequence matches hekate's `sdram_init`.
+- Re-runs the pinmux, I2C, PMIC and SDRAM configuration. The sequence matches [hekate](https://github.com/CTCaer/hekate)'s `sdram_init`.
 - Copies the package2 patcher from `0xBFD00000` to IRAM `0x40010000`.
 - For emuNAND, if there's an extent table at `0xBFE00140`, it copies 0x200 bytes of the table and hooks three Thumb routines in PK11: sdmmc read, sdmmc write and command setup.
 - Makes four pattern patches to the AArch64 secure monitor: an early trampoline to a small stub in IRAM (`0x40011C90`), two trampolines into the package2 patcher (`0x1C1010018` and `0x1C101004C`), and one `mov x8,#1`. Between the first and the other three, it replaces one more Thumb function in PK11 with `bx lr`.
@@ -1874,7 +1901,7 @@ int apply_kernel_patches(u8 *k, u64 size) {
 }
 ```
 
-The kernel table and all 14 patches are byte-for-byte the "Send/Receive Message Process ID" patches from Atmosphère's fusée (`kernel_patches.c`), with the same hashes, cave offsets, patterns and instructions. The kernels are 1.0.0, 2.0.0, 3.0.0, 3.0.2, 4.x, 5.x and 6.0.0.
+The kernel table and all 14 patches are byte-for-byte the "Send/Receive Message Process ID" patches from Atmosphère's fusée ([`kernel_patches.c`](https://github.com/Atmosphere-NX/Atmosphere/blob/0.7.5/fusee/fusee-secondary/src/kernel_patches.c)), with the same hashes, cave offsets, patterns and instructions. The kernels are 1.0.0, 2.0.0, 3.0.0, 3.0.2, 4.x, 5.x and 6.0.0.
 
 Rather than touching handle translation, the patches change the process ID that IPC writes into the message:
 
@@ -2746,9 +2773,18 @@ No private-key operation exists anywhere in the emulator. The KIP doesn't contai
 
 ## Conclusion
 
-This was a fun exercise, primarily due to the seemingly useless roms packed in the binaries. 
+This was a fun exercise, primarily due to the seemingly useless ROMs packed in the binaries.
 
-TLDR: Selling piracy shitware wont get you out the hood, it'll just send you to federal prison and put you on a watch list.
+What I couldn't close:
+
+- **payloadA0's second layer.** I haven't found the code that removes it and copies the records to `0xBFCF0000…`. The key and counter in payload98's data have no visible reference. The 6502 opcode handlers are the first place I'd look.
+- **The brick precondition.** The routine only scrambles a BCT copy whose bytes `0x10–0x1F` are all zero. I didn't check that against a real BOOT0 dump, and I only ran the routine in emulation.
+- **The game-card constants.** I didn't find where the 32-byte per-firmware-type constants come from.
+- **The emuNAND device.** The NX bootloader hooks and the Loader both send remapped requests back through the same controller object, so I couldn't confirm which device the image lives on.
+- **Two unknown fields.** The `check` word in payloadA0's records isn't a CRC-32 or a byte or word sum, and I don't know what the decoy table's 16-byte header means.
+- **The Album NSOs.** I didn't disassemble either one, so how the default variant loads ROMMENU is a guess.
+
+TLDR: Selling piracy shitware won't get you out the hood, it'll just send you to federal prison and put you on a watch list.
 
 ## Samples
 
