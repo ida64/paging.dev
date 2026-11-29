@@ -1,0 +1,957 @@
+/* ==========================================================================
+   レイアウト (バナー / サイドバー / エントリ)
+   ========================================================================== */
+
+.site-container {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+/* --------------------------------------------------------------------------
+   バナー (サイトタイトル + タグライン)
+   -------------------------------------------------------------------------- */
+.site-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 0 14px;
+  border-bottom: 1px solid var(--hishaku-border);
+}
+
+.site-banner h1 {
+  font-size: 1.65rem;
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 0;
+}
+
+.site-banner .banner-subtitle {
+  font-size: 0.8rem;
+  color: var(--hishaku-fg-muted);
+  margin-top: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   3 カラム (サイドバー左 + 本文 + サイドバー右)
+   -------------------------------------------------------------------------- */
+.site-layout {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 200px;
+  gap: 24px;
+  align-items: start;
+  padding-top: 20px;
+}
+
+.site-content {
+  min-width: 600px;
+  /* fills the middle grid column: up to 960px at the 1440px container width */
+  width: 100%;
+  padding-bottom: 40px;
+}
+
+/* --------------------------------------------------------------------------
+   サイドバーモジュール
+   -------------------------------------------------------------------------- */
+.sidebar-module {
+  margin-bottom: 30px;
+}
+
+.sidebar-module .module-header {
+  background: var(--hishaku-border);
+  color: var(--hishaku-fg);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 5px 8px;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.sidebar-module .module-body {
+  background: var(--hishaku-surface);
+  padding: 10px;
+}
+
+.module-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.module-list > li {
+  margin-top: 7px;
+}
+
+.module-list > li:first-child {
+  margin-top: 0;
+}
+
+.module-count {
+  color: var(--hishaku-fg-muted);
+  font-size: 0.72rem;
+  margin-left: 3px;
+}
+
+.module-list-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.module-list-inline > li {
+  margin-top: 0;
+}
+
+.module-empty {
+  font-size: 0.75rem;
+  color: var(--hishaku-fg-muted);
+  margin: 0;
+}
+
+/* --------------------------------------------------------------------------
+   検索フォーム (サイドバー)
+   -------------------------------------------------------------------------- */
+.sidebar-search {
+  display: flex;
+  gap: 6px;
+}
+
+.sidebar-search input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--hishaku-border);
+  background: var(--hishaku-bg);
+  color: var(--hishaku-fg);
+  font-size: 0.8rem;
+  padding: 4px 6px;
+  outline: none;
+}
+
+.sidebar-search input:focus {
+  border-color: var(--hishaku-accent);
+}
+
+.sidebar-search button {
+  border: 1px solid var(--hishaku-border);
+  background: var(--hishaku-border);
+  color: var(--hishaku-fg);
+  font-size: 0.8rem;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.sidebar-search button:hover {
+  border-color: var(--hishaku-accent);
+  color: var(--hishaku-accent);
+}
+
+/* --------------------------------------------------------------------------
+   カレンダー
+   -------------------------------------------------------------------------- */
+.calendar-body {
+  padding: 6px 8px;
+}
+
+.calendar {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.72rem;
+  table-layout: fixed;
+}
+
+.calendar .module-header {
+  caption-side: top;
+  text-align: left;
+  padding-left: 4px;
+}
+
+.calendar th {
+  color: var(--hishaku-fg-muted);
+  font-weight: normal;
+  padding: 4px 0 3px;
+}
+
+.calendar td {
+  text-align: center;
+  padding: 3px 0;
+  color: var(--hishaku-fg);
+}
+
+.calendar-post a {
+  color: var(--hishaku-accent);
+  font-weight: 600;
+}
+
+/* 曜日名が長い (英語の Sun, Wed など 3 文字以上) ときだけ、列幅を稼いで曜日名を小さくする。
+   列幅は (200px - 左右の余白) / 7 で決まるため、余白を詰めて曜日名の間隔を確保する。
+   .sidebar-module .module-body (padding: 10px) より詳細度を上げて上書きする */
+.sidebar-module .calendar-body.has-long-weekdays {
+  padding: 6px 4px;
+}
+
+/* 3 文字の曜日名 (Wed など) が約 27px の列に収まり、隣と離れて見える大きさ */
+.has-long-weekdays .calendar th {
+  font-size: 0.62rem;
+}
+
+/* --------------------------------------------------------------------------
+   ページ見出し (アーカイブ等)
+   -------------------------------------------------------------------------- */
+.page-header {
+  margin-bottom: 24px;
+}
+
+.page-header h1 {
+  font-size: 1.35rem;
+  font-weight: 600;
+  border-left: 6px solid var(--hishaku-border);
+  padding-left: 10px;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.page-header p {
+  font-size: 0.8rem;
+  color: var(--hishaku-fg-muted);
+  margin-top: 6px;
+  padding-left: 16px;
+}
+
+.page-breadcrumb {
+  font-size: 0.78rem;
+  color: var(--hishaku-fg-muted);
+  margin-bottom: 4px;
+  padding-left: 16px;
+}
+
+/* --------------------------------------------------------------------------
+   エントリ (記事カード / 記事ページ)
+   -------------------------------------------------------------------------- */
+.entry {
+  margin-bottom: 36px;
+}
+
+.meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.meta-item svg {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1;
+  font-size: 0.95em;
+  text-align: center;
+}
+
+.entry-title-bar {
+  background: var(--hishaku-border);
+  color: var(--hishaku-fg);
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.5;
+  padding: 6px 10px;
+  margin: 0;
+}
+
+.entry-title-bar a {
+  color: inherit;
+}
+
+.entry-title-bar a:hover {
+  color: var(--hishaku-accent);
+}
+
+.entry-submeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.75rem;
+  color: var(--hishaku-fg-muted);
+  margin: 0 0 10px;
+}
+
+.entry-body {
+  background: var(--hishaku-surface);
+  padding: 5px 16px 12px;
+  font-size: 0.9rem;
+  line-height: 1.75;
+}
+
+.entry-cover {
+  display: block;
+  width: 100%;
+  /* レイアウトはインラインスタイル (src/pages/[...page].astro の COVER_INLINE_STYLE) と
+     同じ値を保つこと。CSS が届くまでの未整形状態でも 16 : 7 のままに保つための
+     二重化であり、片方だけ変更するとロード時の比率ズレ (一瞬の引き伸ばし表示) が
+     復活する。height は presentational hint (img の幅・高さ属性) の固定高を
+     無効化して高さは aspect-ratio に一本化する */
+  height: auto;
+  aspect-ratio: 16 / 7;
+  object-fit: cover;
+  margin-bottom: 10px;
+}
+
+.entry-subtitle {
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+
+.entry-desc {
+  margin: 0;
+  color: var(--hishaku-fg-muted);
+  font-size: 0.82rem;
+}
+
+.entry-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 0.75rem;
+}
+
+.entry-tags a::before,
+.entry-tags-inline a::before {
+  content: '#';
+  margin-right: 1px;
+}
+
+.entry-tags-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.entry-divider {
+  border: 0;
+  border-top: 1px solid var(--hishaku-border);
+  margin: 10px 0 7px;
+}
+
+.entry-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.72rem;
+  color: var(--hishaku-fg-muted);
+  margin: 0;
+}
+
+.entry-badge {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 0 5px;
+  line-height: 1.7;
+}
+
+.entry-badge-pin {
+  background: var(--hishaku-accent);
+  color: var(--hishaku-accent-fg);
+}
+
+.entry-badge-draft {
+  border: 1px solid var(--hishaku-border);
+  color: var(--hishaku-fg-muted);
+}
+
+/*
+ * 3 列グリッド (リンク / ページ番号 / リンク) にしておくことで、
+ * 両端のリンクが無いページ (最初と最後) でも要素を出さずに
+ * ページ番号が中央に保たれ、残ったリンクの位置も動かない。
+ */
+.pagination {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.pagination-prev {
+  grid-column: 1;
+  justify-self: end;
+}
+
+.pagination-next {
+  grid-column: 3;
+  justify-self: start;
+}
+
+.page-link {
+  font-size: 0.85rem;
+  color: var(--hishaku-accent);
+  text-decoration: none;
+}
+
+.page-link:hover {
+  text-decoration: underline;
+}
+
+.page-status {
+  grid-column: 2;
+  font-size: 0.85rem;
+  color: var(--hishaku-fg-muted);
+}
+
+/* 記事下部のシェアボタン (ツイートボタンは旧 Twitter の公式ボタン風) */
+.share-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 3em;
+}
+
+.share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 10px 0 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.share-btn-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.share-btn-tweet {
+  background: #1d9bf0;
+  color: #fff;
+  fill: currentColor;
+}
+
+.share-btn-tweet:hover {
+  background: #0c7abf;
+  color: #fff;
+}
+
+.share-btn-copy {
+  border-color: var(--hishaku-border);
+  background: var(--hishaku-surface);
+  color: var(--hishaku-fg);
+}
+
+.share-btn-copy:hover {
+  border-color: var(--hishaku-accent);
+}
+
+.share-btn-copy.is-copied {
+  color: var(--hishaku-accent);
+}
+
+.share-btn:focus-visible {
+  outline: 2px solid var(--hishaku-accent);
+  outline-offset: 2px;
+}
+
+.post-nav-divider {
+  border: none;
+  border-top: 1px solid var(--hishaku-border);
+  margin: 2em 0 1em;
+}
+
+/* シェアボタンの後の区切り線は余白を詰める
+   (間に ShareButtons の <script> が入るため、隣接の + ではなく ~ で拾う) */
+.share-buttons ~ .post-nav-divider {
+  margin-top: 1em;
+}
+
+.post-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.post-nav-link {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35em;
+  font-size: 0.85rem;
+  color: var(--hishaku-accent);
+  text-decoration: none;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.post-nav-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.post-nav-arrow {
+  flex-shrink: 0;
+}
+
+.post-nav-link:hover {
+  text-decoration: underline;
+}
+
+.post-nav-next {
+  text-align: right;
+}
+
+.post-title {
+  font-size: 1.3rem;
+}
+
+.post-subtitle {
+  font-size: 0.9rem;
+  color: var(--hishaku-fg-muted);
+  margin: 0 0 6px;
+}
+
+.entry-posted {
+  font-size: 0.75rem;
+  color: var(--hishaku-fg-muted);
+  margin: 0 0 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.entry-posted a {
+  text-decoration: none;
+}
+
+.post-body {
+  background: var(--hishaku-surface);
+  padding: 5px 16px 16px;
+}
+
+/* 日付メタ行のない固定ページ (about など): 上padding も 16px に */
+.post-body-page {
+  padding-top: 16px;
+}
+
+/* --------------------------------------------------------------------------
+   プロフィール (右サイドバー)
+   -------------------------------------------------------------------------- */
+.profile-body {
+  text-align: center;
+}
+
+.profile-avatar {
+  display: block;
+  width: 72px;
+  height: 72px;
+  border-radius: 9999px;
+  margin: 0 auto 8px;
+}
+
+.profile-name {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.profile-social {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+.profile-social a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+  /* 色はインライン style の --link-color / --link-color-dark から取り出す
+     (color をインライン指定するとダークモード時に CSS で上書けないため) */
+  color: var(--link-color, inherit);
+  transition:
+    transform 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.profile-social a:hover {
+  transform: scale(1.15);
+  opacity: 0.85;
+}
+
+/* ダークモード: colorDark 指定があればそちらを優先 (黒系アイコンの視認性対策)。
+   :where() で (0,1,1) に揃え、直後の .profile-social a より後ろに置くことで
+   ソース順で解決される (specificity を上げると後の規則との降順警告が出る) */
+:where(.dark) .profile-social a {
+  color: var(--link-color-dark, var(--link-color, inherit));
+}
+
+.profile-social svg {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  font-size: 1.35rem;
+}
+
+.profile-about {
+  margin: 12px 0 0;
+}
+
+.profile-about a {
+  display: inline-block;
+  font-size: 0.75rem;
+  padding: 4px 12px;
+  border: 1px solid var(--hishaku-border);
+  background: var(--hishaku-bg);
+  color: var(--hishaku-fg);
+}
+
+.profile-about a:hover {
+  border-color: var(--hishaku-accent);
+  color: var(--hishaku-accent);
+}
+
+.similar-posts-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.similar-posts-list li {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--hishaku-border);
+}
+
+.similar-posts-list li:last-child {
+  border-bottom: none;
+}
+
+.similar-posts-list a {
+  display: block;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--hishaku-fg);
+}
+
+.similar-posts-list a:hover {
+  color: var(--hishaku-accent);
+}
+
+/* --------------------------------------------------------------------------
+   目次パネル (左サイドバー・記事ページのみ)
+   -------------------------------------------------------------------------- */
+
+/* 目次パネル (左サイドバー・記事ページのみ): h3 をネストして字下げ */
+.post-toc .module-list .module-list {
+  padding-left: 0.9em;
+}
+
+/* 目次: 番号付きリスト (1. / 2.1. 形式) */
+.post-toc .module-body > .module-list {
+  counter-reset: toc-h2;
+}
+
+.post-toc .module-body > .module-list > li {
+  counter-increment: toc-h2;
+}
+
+.post-toc .module-body > .module-list > li > a::before {
+  content: counter(toc-h2) '. ';
+  color: var(--hishaku-fg-muted);
+  /* 等幅数字で番号幅を固定し、タイトル左端のズレを防ぐ */
+  font-variant-numeric: tabular-nums;
+}
+
+.post-toc .module-body > .module-list > li > a:hover::before {
+  color: var(--hishaku-accent);
+}
+
+.post-toc .module-list .module-list {
+  counter-reset: toc-h3;
+}
+
+.post-toc .module-list .module-list > li {
+  counter-increment: toc-h3;
+}
+
+.post-toc .module-list .module-list > li > a::before {
+  content: counter(toc-h2) '.' counter(toc-h3) '. ';
+  color: var(--hishaku-fg-muted);
+  /* 等幅数字で番号幅を固定し、タイトル左端のズレを防ぐ */
+  font-variant-numeric: tabular-nums;
+}
+
+.post-toc .module-list .module-list > li > a:hover::before {
+  color: var(--hishaku-accent);
+}
+
+/* ツリー内で h2↔h3 / h3↔h3 / h3↔h2 の行間を揃える
+   (ネスト先の先頭 li のみ first-child: 0 が効いて間隔が詰まっていた) */
+.post-toc .module-list .module-list > li:first-child {
+  margin-top: 7px;
+}
+
+/* 最近の記事: 関連記事と同じくタイトルごとに区切り線 */
+#recent-entries .module-list > li {
+  margin-top: 0;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--hishaku-border);
+}
+
+#recent-entries .module-list > li:last-child {
+  border-bottom: none;
+}
+
+/* --------------------------------------------------------------------------
+   モバイル / タブレット: 1 カラムにし、サイドバーは本文の下に積む
+   (非表示にすると検索・カテゴリ・タグ等への導線がなくなるため)
+   -------------------------------------------------------------------------- */
+@media (max-width: 1023px) {
+  .site-layout {
+    grid-template-columns: minmax(0, 1fr);
+    /* .site-layout は flex-1 で伸びるため、余った高さを行間に配らない */
+    align-content: start;
+    gap: 0;
+    padding-top: 16px;
+  }
+  /* PC 用の固定幅 (600px) を解除して画面幅に追従させる */
+  .site-content {
+    min-width: 0;
+    max-width: 720px;
+    margin: 0 auto;
+    padding-bottom: 24px;
+  }
+  /* DOM 順は 左サイドバー → 本文 → 右サイドバー なので、本文を先頭に出す */
+  .site-content {
+    order: -1;
+  }
+  .sidebar {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  .sidebar-module {
+    margin-bottom: 20px;
+  }
+  /* 本文の幅が足りない表は横スクロールさせる (ページ全体を横に広げない) */
+  .prose table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
+@media (max-width: 639px) {
+  .site-container {
+    padding: 0 12px;
+  }
+  .site-banner {
+    padding: 14px 0 10px;
+  }
+  .site-banner h1 {
+    font-size: 1.4rem;
+  }
+  .entry {
+    margin-bottom: 24px;
+  }
+  .entry-title-bar,
+  .post-title {
+    font-size: 1.1rem;
+    padding: 6px 10px;
+  }
+  .entry-body,
+  .post-body {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .pagination {
+    gap: 10px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   フローティングツールバー (右下)
+   -------------------------------------------------------------------------- */
+.floating-group {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--hishaku-accent);
+}
+
+.floating-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  visibility: hidden;
+  pointer-events: none;
+  transition: visibility 0.25s;
+}
+
+.floating-group[data-expanded='true'] .floating-actions {
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.floating-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: none;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--hishaku-bg) 85%, transparent);
+  color: var(--hishaku-accent);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 15%);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
+}
+
+.floating-btn:hover {
+  transform: translateY(-2px);
+  background: var(--hishaku-bg);
+}
+
+.floating-btn:active {
+  transform: scale(0.9);
+}
+
+.floating-btn .fi {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* 展開時: 手前 (下) のボタンから順に出現 */
+.floating-actions .floating-btn {
+  opacity: 0;
+  transform: translateY(0.5rem) scale(0.7);
+}
+
+.floating-group[data-expanded='true'] .floating-actions .floating-btn {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.floating-group[data-expanded='true'] .floating-actions .floating-btn:hover {
+  transform: translateY(-2px) scale(1);
+}
+
+.floating-group[data-expanded='true'] .floating-actions .floating-btn:active {
+  transform: scale(0.9);
+}
+
+/* 展開時の段階表示: 下のボタンから 0.04 秒ずつ遅らせる。
+ * nth-child の連番は BaseLayout の .floating-actions 内のボタン順
+ * (1=テーマ / 2=トップ / 3=末尾) に依存する。並べ替えたらここも直す */
+.floating-group[data-expanded='true'] .floating-actions .floating-btn:nth-child(3) {
+  transition-delay: 0.04s;
+}
+
+.floating-group[data-expanded='true'] .floating-actions .floating-btn:nth-child(2) {
+  transition-delay: 0.08s;
+}
+
+.floating-group[data-expanded='true'] .floating-actions .floating-btn:nth-child(1) {
+  transition-delay: 0.12s;
+}
+
+/* トグルのアイコンを展開状態で切り替え */
+.floating-toggle .fi-expanded {
+  display: none;
+}
+
+.floating-group[data-expanded='true'] .floating-toggle .fi-collapsed {
+  display: none;
+}
+
+.floating-group[data-expanded='true'] .floating-toggle .fi-expanded {
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floating-actions,
+  .floating-btn {
+    transition: none;
+  }
+  .floating-group[data-expanded='true'] .floating-actions .floating-btn {
+    transition-delay: 0s;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   画像ライトボックス
+   -------------------------------------------------------------------------- */
+/* ダイアログの見た目はここで完結させる (Tailwind utility との二重定義を避ける) */
+.lightbox-dialog {
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  overflow: visible;
+  width: 95vw;
+  height: 95vh;
+}
+
+.lightbox-dialog::backdrop {
+  background: rgb(0 0 0 / 0.8);
+}
+
+.lightbox-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  object-fit: contain;
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.4);
+}
+
+.lightbox-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: none;
+  border-radius: 9999px;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.lightbox-close:hover {
+  background: rgb(0 0 0 / 0.85);
+}
+.lightbox-close svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}

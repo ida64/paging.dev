@@ -1,0 +1,178 @@
+---
+import { render } from 'astro:content';
+import PostMeta from '@/components/PostMeta.astro';
+import ShareButtons from '@/components/ShareButtons.astro';
+import { t } from '@/i18n';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { buildCategoryHref, normalizeCategories } from '@/lib/categories';
+import { siteConfig, siteDisplayName } from '@/lib/config';
+import {
+  getPostDescription,
+  getPostOgImage,
+  getPostSlug,
+  getPublishedPosts,
+  type PostEntry,
+  postPath,
+  shouldShowDraft,
+  sortByDateDesc,
+} from '@/lib/posts';
+import { buildArticleJsonLd, buildBreadcrumbJsonLd, toJsonLdHtml } from '@/lib/seo';
+import { getSimilarPosts } from '@/lib/similar-posts';
+import { buildTagHref } from '@/lib/tags';
+import { collectTocHeadings } from '@/lib/toc';
+
+export async function getStaticPaths() {
+  // 前後ナビは日付順でたどる (一覧用の sticky 優先の並びを使うと、ピン留め記事が
+  // 先頭に寄って「次の記事」が古い記事を指してしまう)
+  const posts = sortByDateDesc(await getPublishedPosts());
+  return posts.map((post, index) => ({
+    params: { slug: getPostSlug(post) },
+    props: { post, prev: posts[index + 1] ?? null, next: posts[index - 1] ?? null },
+  }));
+}
+
+interface Props {
+  post: PostEntry;
+  prev: PostEntry | null;
+  next: PostEntry | null;
+}
+
+const { post, prev, next } = Astro.props;
+const { Content, headings } = await render(post);
+const description = getPostDescription(post);
+const similarPosts = getSimilarPosts(getPostSlug(post));
+
+// 目次 (左サイドバー) 用に h2/h3 の見出しを抽出 (enableToc が無効なら空)
+const tocHeadings = siteConfig.content.enableToc ? collectTocHeadings(headings) : [];
+
+const categoryChains = normalizeCategories(post.data.categories);
+
+// meta keywords / JSON-LD 用: frontmatter keywords + タグ + カテゴリ名を重複除去
+const seoKeywords = [
+  ...new Set([...(post.data.keywords ?? []), ...(post.data.tags ?? []), ...categoryChains.flat()]),
+];
+
+// OGP / JSON-LD 共通の画像 (cover が無ければビルド時に生成した画像)
+const ogImage = getPostOgImage(post);
+// JSON-LD / シェアボタン共通の記事の絶対 URL
+const postUrl = new URL(Astro.url.pathname, siteConfig.site.url).href;
+
+const jsonLd = buildArticleJsonLd(
+  {
+    headline: post.data.title,
+    description,
+    keywords: seoKeywords,
+    date: post.data.date,
+    updated: post.data.updated,
+    image: new URL(ogImage, siteConfig.site.url).href,
+    mainEntityOfPage: postUrl,
+  },
+  {
+    url: siteConfig.site.url,
+    timezone: siteConfig.site.timezone,
+    keywords: siteConfig.site.keywords,
+    // 著者名 — author が無ければ(空文字も)サイト表示名へフォールバック
+    authorName: siteConfig.site.author || siteDisplayName,
+  },
+);
+
+// カテゴリがある記事はパンくず JSON-LD も出力 (最終項目は item なし)
+const breadcrumbJsonLd = buildBreadcrumbJsonLd({
+  categoryChain: categoryChains[0] ?? [],
+  title: post.data.title,
+  homeLabel: t('common.home'),
+  siteUrl: siteConfig.site.url,
+  categoryHref: buildCategoryHref,
+});
+---
+
+<BaseLayout
+  title={post.data.title}
+  description={description}
+  keywords={seoKeywords}
+  ogImage={ogImage}
+  type="article"
+  math={post.data.math !== false}
+  tocHeadings={tocHeadings}
+  similarPosts={similarPosts}
+>
+  <script is:inline slot="head" type="application/ld+json" set:html={toJsonLdHtml(jsonLd)} />
+  {breadcrumbJsonLd && (
+    <script is:inline slot="head" type="application/ld+json" set:html={toJsonLdHtml(breadcrumbJsonLd)} />
+  )}
+  <article data-pagefind-body>
+    <header>
+      <h1 data-pagefind-meta="title" class="entry-title-bar post-title">{post.data.title}</h1>
+    </header>
+
+    <div class="post-body prose prose-zinc max-w-none dark:prose-invert">
+      {post.data.subtitle && <p class="post-subtitle">{post.data.subtitle}</p>}
+      <p class="entry-posted">
+        <PostMeta post={post} />
+        {
+          categoryChains.length > 0 && (
+            <span>
+              {categoryChains.map((chain, index) => (
+                <>
+                  {index > 0 && <span aria-hidden="true">|</span>}
+                  <a href={buildCategoryHref(chain)}>{chain.join(' › ')}</a>
+                </>
+              ))}
+            </span>
+          )
+        }
+        {
+          post.data.tags && post.data.tags.length > 0 && (
+            <span class="entry-tags-inline">
+              {post.data.tags.map((tag) => (
+                <a href={buildTagHref(tag)}>{tag}</a>
+              ))}
+            </span>
+          )
+        }
+        {post.data.sticky && <span class="entry-badge entry-badge-pin">{t('post.badgePin')}</span>}
+        {shouldShowDraft(post) && (
+          <span class="entry-badge entry-badge-draft">{t('post.badgeDraft')}</span>
+        )}
+      </p>
+      {shouldShowDraft(post) && (
+        <p class="mb-3 text-sm text-accent">{t('post.draftNotice')}</p>
+      )}
+      <Content />
+      {siteConfig.content.enableShareButtons && (
+        <ShareButtons title={post.data.title} url={postUrl} />
+      )}
+      <hr class="post-nav-divider" />
+      <nav class="post-nav" aria-label={t('post.contextNavAria')}>
+        {
+          prev ? (
+            <a href={postPath(getPostSlug(prev))} class="post-nav-link">
+              <span class="post-nav-arrow">«</span>
+              <span class="post-nav-title">{prev.data.title}</span>
+            </a>
+          ) : (
+            <span />
+          )
+        }
+        {
+          next ? (
+            <a href={postPath(getPostSlug(next))} class="post-nav-link post-nav-next">
+              <span class="post-nav-title">{next.data.title}</span>
+              <span class="post-nav-arrow">»</span>
+            </a>
+          ) : (
+            <span />
+          )
+        }
+      </nav>
+    </div>
+  </article>
+
+  <script>
+    import { initMermaid } from '@/scripts/mermaid';
+    import { initPostEnhancements } from '@/scripts/post';
+
+    initPostEnhancements();
+    void initMermaid();
+  </script>
+</BaseLayout>

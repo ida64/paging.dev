@@ -1,0 +1,39 @@
+---
+import { Icon } from 'astro-icon/components';
+import { t } from '@/i18n';
+import { siteConfig } from '@/lib/config';
+import { formatDate } from '@/lib/date';
+import type { PostEntry } from '@/lib/posts';
+import { formatReadingTime, formatTextLength, getTextStats } from '@/lib/reading';
+
+interface Props {
+  post: PostEntry;
+}
+
+const { post } = Astro.props;
+const timezone = siteConfig.site.timezone;
+const stats = getTextStats(post);
+---
+
+<span class="meta-item">
+  <Icon name="fa7-solid:calendar-days" aria-hidden="true" />
+  <time datetime={post.data.date.toISOString()}>
+    {formatDate(post.data.date, timezone)}
+  </time>
+</span>
+{
+  post.data.updated && (
+    <span class="meta-item">
+      <Icon name="fa7-solid:pen-to-square" aria-hidden="true" />
+      {t('post.updated', { date: formatDate(post.data.updated, timezone) })}
+    </span>
+  )
+}
+<span class="meta-item">
+  <Icon name="fa7-solid:pen-nib" aria-hidden="true" />
+  {formatTextLength(stats)}
+</span>
+<span class="meta-item">
+  <Icon name="fa7-solid:clock" aria-hidden="true" />
+  {formatReadingTime(stats.minutes)}
+</span>

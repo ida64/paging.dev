@@ -1,0 +1,152 @@
+---
+import { Icon } from 'astro-icon/components';
+import { t } from '@/i18n';
+import { getDayLink, getSidebarCalendar } from '@/lib/calendar';
+import { siteConfig, siteDisplayName } from '@/lib/config';
+import type { SiteConfig } from '@/lib/config/schema';
+import { postPath } from '@/lib/posts';
+import type { SimilarPost } from '@/lib/similar-posts';
+
+interface Props {
+  similarPosts?: SimilarPost[];
+}
+
+const { similarPosts } = Astro.props;
+const calendar = await getSidebarCalendar();
+
+// 色はインライン style でカスタムプロパティに載せて渡す。
+// color を直接指定するとインライン指定が最優先になりダークモード時に
+// CSS 側で上書きできないため (.profile-social a 参照)。
+function socialStyle(social: SiteConfig['social'][string]): string | undefined {
+  const props = [];
+  if (social.color) props.push(`--link-color: ${social.color}`);
+  if (social.colorDark) props.push(`--link-color-dark: ${social.colorDark}`);
+  return props.length > 0 ? props.join('; ') : undefined;
+}
+
+const socialEntries = Object.entries(siteConfig.social).map(([name, social]) => ({
+  name,
+  social,
+  style: socialStyle(social),
+}));
+
+// 'calendar.weekdays' は「曜日名のカンマ区切り」形式 (ja.ts 側に注記あり)
+const weekdays = t('calendar.weekdays').split(',');
+// 曜日名が 3 文字以上 (Sun など) なら、列に収まるようカレンダーを詰める (layout.css)。
+// 同梱の辞書 (ja / en) はどちらも 1 文字なので有効にならない。利用者が 3 文字以上の
+// 曜日名の辞書を足したとき、曜日名が詰まって繋がって見えないようにするために残している。
+const hasLongWeekdays = weekdays.some((day) => [...day].length >= 3);
+---
+
+<aside class="sidebar" aria-label={t('sidebar.rightPanel')}>
+  <section id="profile" class="sidebar-module" aria-label={t('sidebar.profile')}>
+    <h2 class="module-header">{t('sidebar.profile')}</h2>
+    <div class="module-body profile-body">
+      {
+        siteConfig.site.avatar && (
+          <img
+            src={siteConfig.site.avatar}
+            alt=""
+            width="72"
+            height="72"
+            class="profile-avatar"
+          />
+        )
+      }
+      <p class="profile-name">{siteDisplayName}</p>
+      {
+        socialEntries.length > 0 && (
+          <ul class="profile-social">
+            {socialEntries.map(({ name, social, style }) => (
+              <li>
+                <a
+                  href={social.url}
+                  rel="noopener noreferrer"
+                  aria-label={name}
+                  title={name}
+                  style={style}
+                >
+                  {social.icon ? <Icon name={social.icon} aria-hidden="true" /> : name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )
+      }
+      <p class="profile-about">
+        <a href="/about/">{t('about.title')}</a>
+      </p>
+    </div>
+  </section>
+
+  <section id="calendar" class="sidebar-module" aria-label={t('sidebar.calendar')}>
+    <div class:list={['module-body', 'calendar-body', { 'has-long-weekdays': hasLongWeekdays }]}>
+      <table class="calendar">
+        <caption class="module-header">
+          <a href="/archives/">{t('common.yearMonth', { year: calendar.year, month: calendar.month })}</a>
+        </caption>
+        <thead>
+          <tr>
+            {weekdays.map((day) => <th scope="col">{day}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {
+            calendar.weeks.map((week) => (
+              <tr>
+                {week.map((cell) => {
+                  if (!cell) return <td class="calendar-blank" />;
+                  const href = getDayLink(cell);
+                  return (
+                    <td class={href ? 'calendar-post' : undefined}>
+                      {href ? (
+                        <a href={href} title={t('calendar.dayPosts', { count: cell.posts.length })}>
+                          {cell.day}
+                        </a>
+                      ) : (
+                        cell.day
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {
+    similarPosts && similarPosts.length > 0 && (
+      <section id="similar-posts" class="sidebar-module" aria-label={t('sidebar.similarPosts')}>
+        <h2 class="module-header">{t('sidebar.similarPosts')}</h2>
+        <div class="module-body">
+          <ul class="similar-posts-list">
+            {similarPosts.map((post) => (
+              <li>
+                <a href={postPath(post.slug)}>{post.title}</a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    )
+  }
+
+  <section id="search-module" class="sidebar-module" aria-label={t('common.search')}>
+    <h2 class="module-header">{t('common.search')}</h2>
+    <div class="module-body">
+      <form id="sidebar-search" role="search" class="sidebar-search">
+        <input
+          type="search"
+          name="q"
+          placeholder={t('search.sidebarPlaceholder')}
+          autocomplete="off"
+          aria-label={t('search.label')}
+        />
+        <button type="submit">{t('common.search')}</button>
+      </form>
+    </div>
+  </section>
+</aside>

@@ -1,0 +1,156 @@
+---
+import { t } from '@/i18n';
+import { getArchives } from '@/lib/archives';
+import { buildCategoryHref, getCategoryTree } from '@/lib/categories';
+import { getPostSlug, getPublishedPosts, postPath, sortByDateDesc } from '@/lib/posts';
+import { buildTagHref, getAllTags } from '@/lib/tags';
+import { buildTocTree, type TocHeading } from '@/lib/toc';
+
+const RECENT_LIMIT = 5;
+const BACKNUMBER_LIMIT = 10;
+const TOC_MIN_HEADINGS = 2;
+
+// 最近の記事は日付降順 (sticky 順ではなく、ピン留め記事に引っ張られない)
+const recentPosts = sortByDateDesc(await getPublishedPosts()).slice(0, RECENT_LIMIT);
+
+const archiveYears = await getArchives();
+const backnumbers = archiveYears
+  .flatMap((year) =>
+    year.months.map((month) => ({
+      label: t('common.yearMonth', { year: year.year, month: month.month }),
+      href: `/archives/#month-${month.year}-${String(month.month).padStart(2, '0')}`,
+    })),
+  )
+  .slice(0, BACKNUMBER_LIMIT);
+
+const { roots: categoryRoots } = await getCategoryTree();
+const tags = await getAllTags();
+
+interface Props {
+  tocHeadings?: TocHeading[];
+}
+const { tocHeadings } = Astro.props;
+const tocTree =
+  tocHeadings && tocHeadings.length >= TOC_MIN_HEADINGS ? buildTocTree(tocHeadings) : [];
+---
+
+<aside class="sidebar" aria-label={t('sidebar.leftPanel')}>
+  <section id="recent-entries" class="sidebar-module" aria-label={t('sidebar.recent')}>
+    <h2 class="module-header">
+      <a href="/posts/">{t('sidebar.recent')}</a>
+    </h2>
+    <div class="module-body">
+      {
+        recentPosts.length > 0 ? (
+          <ul class="module-list">
+            {recentPosts.map((post) => (
+              <li>
+                <a href={postPath(getPostSlug(post))} title={post.data.title}>
+                  {post.data.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="module-empty">{t('common.noPosts')}</p>
+        )
+      }
+    </div>
+  </section>
+
+  {
+    tocTree.length > 0 && (
+      <section
+        id="post-toc"
+        class="sidebar-module post-toc"
+        aria-label={t('toc.title')}
+        data-pagefind-ignore="all"
+      >
+        <h2 class="module-header">{t('toc.title')}</h2>
+        <div class="module-body">
+          <ul class="module-list">
+            {tocTree.map((node) => (
+              <li>
+                <a href={`#${node.slug}`}>{node.text}</a>
+                {node.children.length > 0 && (
+                  <ul class="module-list">
+                    {node.children.map((child) => (
+                      <li>
+                        <a href={`#${child.slug}`}>{child.text}</a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    )
+  }
+
+  <section id="archive-datebased" class="sidebar-module" aria-label={t('sidebar.archives')}>
+    <h2 class="module-header">
+      <a href="/archives/">{t('sidebar.archives')}</a>
+    </h2>
+    <div class="module-body">
+      {
+        backnumbers.length > 0 ? (
+          <ul class="module-list">
+            {backnumbers.map((item) => (
+              <li>
+                <a href={item.href}>{item.label}</a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="module-empty">{t('common.noPosts')}</p>
+        )
+      }
+    </div>
+  </section>
+
+  <section id="archive-category" class="sidebar-module" aria-label={t('sidebar.categoriesAria')}>
+    <h2 class="module-header">
+      <a href="/categories/">{t('sidebar.categories')}</a>
+    </h2>
+    <div class="module-body">
+      {
+        categoryRoots.length > 0 ? (
+          <ul class="module-list">
+            {categoryRoots.map((node) => (
+              <li>
+                <a href={buildCategoryHref(node.names)}>{node.name}</a>
+                <span class="module-count">({node.posts.length})</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="module-empty">{t('common.noCategories')}</p>
+        )
+      }
+    </div>
+  </section>
+
+  <section id="tag-list" class="sidebar-module" aria-label={t('sidebar.tagsAria')}>
+    <h2 class="module-header">
+      <a href="/tags/">{t('sidebar.tags')}</a>
+    </h2>
+    <div class="module-body">
+      {
+        tags.length > 0 ? (
+          <ul class="module-list module-list-inline">
+            {tags.map((tag) => (
+              <li>
+                <a href={buildTagHref(tag.name)}>{tag.name}</a>
+                <span class="module-count">({tag.count})</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="module-empty">{t('common.noTags')}</p>
+        )
+      }
+    </div>
+  </section>
+</aside>
