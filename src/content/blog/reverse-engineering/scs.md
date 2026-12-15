@@ -35,27 +35,58 @@ flowchart TD
   Q --> OUT[readable C]
 ```
 
-## 1. Specialization (Partial Evaluation)
+## 1. Specialization: Deciding What Folds
 
-Specialization partially evaluates the machine code directly from the function entry. Applied to an interpreter and its bytecode, this is the first Futamura projection (see [References](#references)):
+A virtualized function computes `I(B, x)`: an interpreter `I` applied to static data `B` (bytecode, handler tables, keys) and the function's real inputs `x`. Devirtualizing it means specializing `I` with respect to `B`, which is the first Futamura projection (see [References](#references)). The hard part of any partial evaluator is binding time: deciding which values are static and may be folded. Existing devirtualizers make that decision with protector-specific knowledge such as handler patterns, a located virtual program counter (VPC), or configured memory ranges. `scs` makes it structurally.
 
-* **State.** Every register, flag, and stack byte is either a concrete constant or a bit-vector expression over run-time unknowns (arguments, loaded memory, call results). Read-only image bytes are constants, so a VM's bytecode stream and handler tables are known data.
-* **Execution.** Instructions execute forward from entry. Operations over constants fold away, eliminating the interpreter's fetch, decode, and dispatch loop. Operations that depend on run-time inputs are emitted as residual code (loads, stores, calls, arithmetic).
-* **Contexts.** A context is a program point paired with the constant state actually read there. Reaching the same VM handler with a different virtual program counter creates a distinct context, which unrolls the interpreter over its bytecode.
-* **Termination.** Edges arriving with different values in unread slots are joined. Slots that take too many distinct values (such as loop counters) are widened to run-time values so the protected program's own loops close and reach a fixpoint.
+* **Entry state.** The image is mapped at its link address and the stack pointer is concrete. General-purpose registers, results of calls to routines that are not walked, and environment reads are fresh symbols. Everything in the read-only image is a constant, so bytecode pointers, handler tables and initial keys are concrete from the first instruction. Packed or lazily decrypted handlers need no special case: the decryptor reads only image data, so it folds, and `scs` lifts whatever bytes it produced. Nothing is executed natively.
+* **Structural binding time.** Every value is a hash-consed bit-vector term over the input symbols. A term with no free symbols is static and is folded to a constant; anything else is dynamic. The interpreter's fetch, decode and dispatch therefore disappear, and what depends on run-time inputs (loads, stores, calls, arithmetic) is emitted as residual code. Integrity and self-checksum code reads only image bytes, so it folds too.
+* **Guess-and-verify promotion.** Obfuscators produce terms that mention symbols but are constant, such as `(x | k) - (x & k) - (x ^ k) + c` and opaque predicates. When such a term is used as a control target, a memory address, or a value stored to a concrete address, `scs` evaluates it on random assignments. If every result agrees on some `c`, one SMT query checks `e ≠ c`. Only UNSAT promotes the term to `c`; SAT keeps it dynamic and saves the model as a future sample. A timeout also keeps it dynamic, so a hard query costs precision and never coverage.
+* **Contexts keyed on read paths.** The unit of specialization is a superblock: native code followed through direct jumps and folded branches until an exit that is not constant. While specializing one, `scs` records its read path, the static registers and concrete addresses it consulted and the values it found, in order. Contexts at a program point form a trie over read paths, and an incoming state is looked up by walking the trie with its own values. On a dispatcher VM the read path at a handler entry is effectively the VPC and key registers; on a threaded VM it is the encoded next-handler state. The key is discovered, never located.
+* **Joins and widening.** When a state reaches an existing context, slots that disagree become dynamic. If a weakened slot was read or written by the block, the block is specialized again and its successors receive the weaker state; otherwise only its out-edges are patched. Each slot moves from static to dynamic at most once per context, so exploration reaches a fixpoint. A loop counter would still create one context per iteration, so when more than six contexts under the same read prefix differ in a single slot, that slot is widened and the already-specialized peeled iterations are removed. The protected program's own loops then close.
 
-## 2. Semantic Cuts
+## 2. Semantic Cuts: Turning Symbolic Jumps into Branches
 
-When a jump target evaluates to a symbolic expression rather than a constant:
+When a superblock's exit target is still a term over inputs, the guest's branch condition is hidden somewhere inside it. A VM encodes "branch if less than" as arithmetic that selects the next bytecode address, often through an MBA multiplexer. `scs` does not simplify that expression or locate the VPC. It finds the few bits the target actually depends on.
 
-* **Constancy check.** The target expression is sampled across inputs. If every sample agrees, Z3 is queried to prove it constant, collapsing opaque predicates and canceling arithmetic.
-* **Cut selection.** Otherwise, `scs` searches the expression DAG for a minimal set of sub-expressions (small total bit-width) that fully determines the target. A VM encodes "branch if less than" as arithmetic selecting the next bytecode address; the cut recovers that 1-bit condition.
-* **Case split.** Each feasible value of the cut yields a concrete jump target. Residual code branches on the cut value, and along each branch edge everything determined by the cut is substituted with its constant. The original program's control flow reappears as native branches.
-* **Soundness.** Every case split emits a trapping default, and any constant Z3 cannot prove is guarded by a run-time check.
+* **Minimum-width vertex cut.** Take the DAG of the target term's backward slice, with the input symbols as sources and the target as the sink. A cut is a set of internal nodes that every path from an input to the target passes through; its width is the sum of their bit widths. `scs` picks a minimum-width cut and breaks ties toward 1-bit nodes, because comparison results and extracted flags are where a guest condition becomes a single bit, however the VM encodes the next VPC afterwards. Cutting at internal nodes is what matters: `x > 5` depends on most bits of `x` but passes through one 1-bit node, and `sha256(x) == H` passes through one 1-bit node whose dependence on the input random sampling would never detect.
+* **Sufficient by construction.** Replace each cut node with a fresh symbol of the same width. A vertex cut of the full DAG interrupts every path from the inputs, so the rewritten target has no input symbols left and is a function of the cut values alone. No solver is involved.
+* **Dead-edge pruning.** Obfuscators add operand edges that are syntactically present but semantically irrelevant, such as `+ g(x) - g(x)` with an opaque `g`, to force the cut through wide nodes. If the cut is wider than 10 bits, `scs` perturbs each operand edge on random inputs and provisionally drops edges that never change the target; an edge into a 1-bit node is never dropped, because a point function looks dead to sampling. A cut of the pruned DAG is no longer sufficient by construction, so it is checked by self-composition: the two-copy query `∃ X1, X2, b. t'(b, X1) ≠ t'(b, X2)` must be UNSAT. The comparison node has been replaced by a free bit, so a hash below it never reaches the solver, and the solver is never asked to invert anything.
+* **Enumeration and case split.** Each assignment of the cut gives a concrete target, so enumerating all 2<sup>width</sup> assignments yields every realizable successor (and possibly some infeasible ones). The residual code branches on the cut value, and on each edge every sub-term that is a function of the cut alone is replaced by its value under that case. The original program's control flow reappears as native branches. Two additions extend this: a term that passes through a node of at most four bits carries its value set across superblock boundaries, as an interpreter's flags register does; and a load whose address is dynamic but provably lands in read-only data is split by cases over its address, which handles bytecode and handler tables indexed by values that depend on a guest condition.
+* **Order of operations.** The cut is tried before promotion. A guest condition that is almost always false looks constant to random sampling, and trying promotion first would leave only the solver between it and a wrongly folded branch. If no cut within the width bound exists and promotion fails, `scs` falls back to enumerating target values with blocking clauses, up to 64 values; past that the target is reported as unresolved.
 
-## 3. Recursion and Observational Quotienting
+```text nofold
+ResolveTarget(t), as implemented
 
-Self-recursion is recognized when the abstract state at a point matches the entry state shifted by a stack frame. The quotient stage then treats the residual program as a system observable only through external calls, non-private memory, and the return value. It drops dead VM/interpreter state, merges observationally equivalent blocks (by Moore partition refinement), and promotes private stack slots into local variables.
+input : exit-target term t; DAG G of its backward slice; sources X
+output: (T, C) with T a set of (target v, assignments A_v) | Unresolved
+ 1  if FreeSymbols(t) = ∅ then return ({(Eval(t), {∅})}, ∅)
+ 2  if every symbol of t has a value set then return product of the sets
+ 3  C ← MinWidthVertexCut(G, X, t)          ▹ weight = bit width, ties to 1 bit
+ 4  if width(C) > K then
+ 5      G' ← PruneDeadEdges(G, t)           ▹ sampled; never into a 1-bit node
+ 6      C ← MinWidthVertexCut(G', X, t)
+ 7      t' ← t[ c ↦ fresh b_c for c ∈ C ]
+ 8      if width(C) > K or SMT(∃ X1, X2, b. t'(b,X1) ≠ t'(b,X2)) ≠ UNSAT then C ← none
+ 9  if C ≠ none then
+10      T ← ∅; t' ← t[ c ↦ fresh b_c for c ∈ C ]
+11      for a ∈ Assignments(C) do v ← Eval(t'(a, ρ0)); T[v] ← T[v] ∪ {a}
+12      return (T, C)
+13  if Promote(t) = Const(c) then return ({(c, {∅})}, ∅)   ▹ guess-and-verify
+14  return EnumerateWithBlocking(t, M)      ▹ Unresolved beyond M values
+```
+
+As an example, take a guest `if (x > 5) return A; else return B;` behind a stack VM whose conditional-branch handler computes the next VPC with an MBA multiplexer. The opcode decode `((x | 0x5A) - (x & 0x5A) - (x ^ 0x5A)) + 0x17` is promoted to `0x17` with one query. The slice of the next VPC runs `sub x, 5 → ZF, SF, OF → le → MBA mux → vpc'`, and the cut candidates have widths 1 (`le`), 3 (the flags) and 64 (`x`), so `scs` picks `le`. Enumerating it gives two concrete handler addresses, each successor is specialized with `le` fixed, and the quotient later re-synthesizes the flag arithmetic as one comparison. Replacing `x > 5` with `sha256(x) == H` changes only the cut step: the cut is the 1-bit equality node, and the hash never reaches the solver.
+
+## 3. Calls, Recursion, and the Observational Quotient
+
+* **Recursion as a self-call.** A function that calls itself from inside interpreted code never passes its own entry address again, so there is no call instruction to see. Left alone, the specializer unrolls the recursion level by level, and the 152-byte `quick_sort` came out at about 45 KB. Instead, `scs` remembers the state at the function's first run-time decision as a pattern over the entry registers. When another superblock of the same function reaches that point in a state that matches the pattern with a frame of its own below the current one, a new activation has begun, and the block ends in a call of the function itself with the matched terms as arguments. The match is checked again at the fixpoint and by replay; a call that no longer holds is specialized again without it.
+* **Call-site variants.** States that agree on everything a block reads are merged, which can make a caller's array dynamic when two activations of a routine like `print_array` meet. Slots holding different pointers into read-only memory, usually return addresses, are therefore kept in the key. This is call-site sensitivity without locating calls, bounded at four values per slot and two such slots per context.
+* **Routines that are not walked.** An import or an address boundary is a call with an unknown body. Without knowledge, every argument register might be passed and every reachable stack slot written, and on the sample one stale scratch pointer at a single `printf` made seven array elements dynamic. Routines with C library names therefore use their standard prototype and effects, reading the format string when it is static.
+* **Calls that may write the program's data.** Any other callee may read and write writable image data. Tracked bytes are written back to memory before such a call and read from memory after it. Code Virtualizer needed this: its interpreter keeps state in a pool of 32 context records in writable data, and a recursive call takes another one. After a `ret`, the link register is known to hold the return address; Code Virtualizer's code reads it.
+* **The observational quotient.** The output stage does not simplify the residual. It decides what can be observed and writes that down from scratch. The residual is treated as a reactive system whose events are calls to routines that are not walked, accesses to memory that is not the function's own stack, and the return value; two programs with the same events on every input are the same program. Liveness is tested semantically, by evaluating a node's events on pairs of random inputs that differ in one register or slot, so state that only feeds interpreter bookkeeping is dead however many terms mention it. Single-predecessor chains are composed, and nodes are merged by Moore partition refinement on canonical signatures. Each remaining term is replaced by the smallest expression found by bottom-up enumeration, accepted only after an SMT equivalence check, which is how a guest comparison's virtual flag arithmetic comes out as one `<`. If no stack address is ever a value, slots become variables, and self-call arguments the function never uses are dropped.
+
+The residual graph over-approximates the guest's control flow under stated assumptions, such as provenance disjointness between stack, image and symbolic pointers, and C library prototypes for routines that are not walked. If any bound is hit, the corresponding edge traps in the output instead of computing a wrong result. Every devirtualized function is also replay-checked against concrete execution of the protected code.
 
 # Sample 1: VMProtect 3.12 (`quick_sort`)
 
@@ -333,7 +364,7 @@ zig cc -target aarch64-linux-musl -O2 -g -static -fno-pie # image base 0x1000000
 * **Self-composition (two-copy sufficiency check for pruned cuts):** G. Barthe, P. R. D'Argenio, and T. Rezk, [*Secure Information Flow by Self-Composition*](https://dblp.org/rec/conf/csfw/BartheDR04) (IEEE CSFW 2004).
 * **Constraint-free target enumeration with blocking clauses:** Sudhir et al., [*Pushan*](https://arxiv.org/abs/2603.18355) (NDSS 2027, to appear).
 * **Moore partition refinement (quotient minimization):** R. Paige and R. E. Tarjan, [*Three Partition Refinement Algorithms*](https://doi.org/10.1137/0216062) (SIAM J. Computing, 1987).
-* **Bisection-based cut refinement:** A. Zeller and R. Hildebrandt, [*Simplifying and Isolating Failure-Inducing Input*](https://doi.org/10.1109/32.988498) (delta debugging, IEEE TSE 2002).
+* **Bisection-based cut refinement (proposed in an earlier revision, not implemented):** A. Zeller and R. Hildebrandt, [*Simplifying and Isolating Failure-Inducing Input*](https://doi.org/10.1109/32.988498) (delta debugging, IEEE TSE 2002).
 
 ## Tools, Libraries, and Infrastructure
 
