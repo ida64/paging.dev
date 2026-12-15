@@ -26,10 +26,11 @@ Both test binaries are statically linked AArch64 ELF executables built from the 
 ```mermaid
 flowchart TD
   MC[machine code] --> SP[specialize: run it symbolically from the entry]
-  SP -->|next jump is an expression| CUT[semantic cut: find the few bits that decide it]
+  SP --> J{next jump?}
+  J -->|constant| SP
+  J -->|expression| CUT[semantic cut: find the few bits that decide it]
   CUT -->|one case per value| SP
-  SP -->|next jump is a constant| SP
-  SP --> RC[residual C: one block per context]
+  SP -->|fixpoint reached| RC[residual C: one block per context]
   RC --> Q[quotient: merge equivalent blocks, drop dead state]
   Q --> OUT[readable C]
 ```
