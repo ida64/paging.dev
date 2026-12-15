@@ -45,6 +45,31 @@ A virtualized function computes `I(B, x)`: an interpreter `I` over static data `
 * **Read-path contexts.** A context is keyed on the static values its superblock actually read, stored in a trie. On a dispatcher VM that is effectively the VPC and key registers; on a threaded VM, the next-handler state. The key is discovered, never located.
 * **Joins and widening.** Slots that disagree at a join become dynamic, and a block is re-specialized only if it touched a weakened slot. A slot that differs across more than six contexts under the same read prefix, like a loop counter, is widened and its peeled iterations are removed, so the guest's loops close.
 
+Promotion of a dynamic term `e` used as a target, address or stored value:
+
+```mermaid
+flowchart LR
+  E[term e] --> S{free symbols?}
+  S -->|none| F[fold to constant]
+  S -->|some| R[evaluate on random inputs]
+  R --> A{all results equal c?}
+  A -->|no| D[keep dynamic]
+  A -->|yes| Q["SMT: e ≠ c"]
+  Q -->|UNSAT| P[promote to c]
+  Q -->|SAT| M[keep dynamic, save model as a sample]
+  Q -->|timeout| D
+```
+
+Contexts at one program point, keyed by what the block read. Two arrivals at a branch handler with different VPCs get different contexts:
+
+```mermaid
+flowchart LR
+  PC[handler entry pc] --> V1["vpc = 0x1F72"]
+  PC --> V2["vpc = 0x1FAA"]
+  V1 --> K1["key = k0"] --> C1[context 1]
+  V2 --> K2["key = k0"] --> C2[context 2]
+```
+
 ## 2. Semantic Cuts: Turning Symbolic Jumps into Branches
 
 When an exit target is still a term over inputs, the guest's branch condition is buried inside it, often behind an MBA multiplexer. `scs` finds the few bits the target depends on instead of simplifying the expression.
@@ -78,11 +103,62 @@ output: (T, C) with T a set of (target v, assignments A_v) | Unresolved
 
 For `if (x > 5)` behind an MBA branch handler, the slice runs `sub x, 5 → flags → le → mux → vpc'`. The cut candidates are 1, 3 and 64 bits wide, so `scs` picks `le`, enumerates two handler addresses, and specializes each with `le` fixed.
 
+```mermaid
+flowchart LR
+  X["x (64 bits)"] --> SUB["sub x, 5"]
+  SUB --> FL["ZF, SF, OF (3 bits)"]
+  FL --> LE["le (1 bit)"]
+  LE --> MUX[MBA mux]
+  K[VM key, handler table] --> MUX
+  MUX --> T["next vpc"]
+  classDef cut stroke:#e5534b,stroke-width:3px
+  class LE cut
+```
+
+The narrowest cut is `le`. Enumerating it turns the computed jump into a native branch:
+
+```mermaid
+flowchart LR
+  B[superblock] --> SW{"le"}
+  SW -->|0| H1["handler @ 0x1F72<br/>le = 0, specialized"]
+  SW -->|1| H2["handler @ 0x1FAA<br/>le = 1, specialized"]
+  SW -.->|any other value| TR[trap]
+```
+
+
 ## 3. Calls, Recursion, and the Observational Quotient
 
 * **Recursion as a self-call.** Interpreted recursion never re-enters the function's address, so the specializer would unroll it (the 152-byte `quick_sort` grew to about 45 KB). `scs` instead matches the state at the function's first run-time decision against the entry state shifted by a frame, and emits a call of the function itself.
 * **Calls.** Contexts keep return addresses in the key, which gives call-site sensitivity without locating calls. Routines that are not walked but have C library names use their standard prototypes. Other callees may write the program's data, which Code Virtualizer needs because it keeps interpreter state in a pool of context records.
 * **Observational quotient.** The output stage doesn't simplify the residual; it rewrites what can be observed. Events are external calls, non-stack memory accesses and the return value. State that can't affect an event is dropped, equivalent blocks are merged by partition refinement, and each remaining term is re-synthesized as the smallest SMT-verified expression, which is how a VM's flag arithmetic comes out as one `<`.
+
+Without and with self-call recognition:
+
+```mermaid
+flowchart LR
+  subgraph U[Unrolled]
+    direction TB
+    U0[level 0] --> U1[level 1] --> U2[level 2] --> U3["... (about 45 KB)"]
+  end
+  subgraph R[Recognized]
+    direction TB
+    R0[quick_sort body] -->|"state matches entry, one frame down"| R1["call quick_sort(a, lo, p - 1)"]
+    R1 --> R0
+  end
+```
+
+The output stage, from residual graph to C:
+
+```mermaid
+flowchart LR
+  G[residual graph] --> L[liveness by two-copy testing]
+  L --> C[compose chains]
+  C --> M[merge by partition refinement]
+  M --> S[re-synthesize terms, SMT-checked]
+  S --> F[frame-free slots become variables]
+  F --> O[C, one function per root]
+```
+
 
 The result over-approximates the guest's control flow under stated assumptions. If a bound is hit, that edge traps instead of computing a wrong result, and every function is replay-checked against the protected code.
 
