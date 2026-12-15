@@ -25,6 +25,10 @@
 }
 
 /* --- 見出しの余白をデフォルトより詰める ------------------------------------- */
+/* Posts use h1 for top-level sections; the typography default leaves a large gap below it. */
+.prose :where(h1):not(:where([class~='not-prose'] *)) {
+  margin-bottom: 0.3em;
+}
 .prose :where(h2):not(:where([class~='not-prose'] *)) {
   margin-top: 0.6em;
   margin-bottom: 0.6em;
