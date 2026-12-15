@@ -37,7 +37,7 @@ flowchart TD
 
 ## 1. Specialization (Partial Evaluation)
 
-Specialization partially evaluates the machine code directly from the function entry:
+Specialization partially evaluates the machine code directly from the function entry. Applied to an interpreter and its bytecode, this is the first Futamura projection (see [References](#references)):
 
 * **State.** Every register, flag, and stack byte is either a concrete constant or a bit-vector expression over run-time unknowns (arguments, loaded memory, call results). Read-only image bytes are constants, so a VM's bytecode stream and handler tables are known data.
 * **Execution.** Instructions execute forward from entry. Operations over constants fold away, eliminating the interpreter's fetch, decode, and dispatch loop. Operations that depend on run-time inputs are emitted as residual code (loads, stores, calls, arithmetic).
@@ -55,7 +55,7 @@ When a jump target evaluates to a symbolic expression rather than a constant:
 
 ## 3. Recursion and Observational Quotienting
 
-Self-recursion is recognized when the abstract state at a point matches the entry state shifted by a stack frame. The quotient stage then treats the residual program as a system observable only through external calls, non-private memory, and the return value. It drops dead VM/interpreter state, merges observationally equivalent blocks, and promotes private stack slots into local variables.
+Self-recursion is recognized when the abstract state at a point matches the entry state shifted by a stack frame. The quotient stage then treats the residual program as a system observable only through external calls, non-private memory, and the return value. It drops dead VM/interpreter state, merges observationally equivalent blocks (by Moore partition refinement), and promotes private stack slots into local variables.
 
 # Sample 1: VMProtect 3.12 (`quick_sort`)
 
@@ -323,3 +323,33 @@ zig cc -target aarch64-linux-musl -O2 -g -static -fno-pie # image base 0x1000000
 | :--- | ---: | ---: | :--- |
 | `sample_vmp` | 1,435,008 B | 2,794,176 B | 4 segments: 1,133,972 B + 210,048 B code; 227 B + 16,208 B data |
 | `sample_cv` | 1,435,464 B | 2,119,040 B | 2 segments: 409,600 B code; 262,144 B data (524,288 B in memory) |
+
+# References
+
+## Algorithmic and Theoretical Foundations
+
+* **Partial evaluation, the first Futamura projection, and "The Trick":** Y. Futamura (1971/1999); N. D. Jones, C. K. Gomard, and P. Sestoft, *Partial Evaluation and Automatic Program Generation* (1993).
+* **Under-constrained symbolic starting state:** P. Godefroid, *Micro execution* (ICSE 2014); D. A. Ramos and D. Engler, *Under-constrained symbolic execution* (USENIX Security 2015).
+* **Self-composition (two-copy sufficiency check for pruned cuts):** G. Barthe, P. R. D'Argenio, and T. Rezk (IEEE CSFW 2004).
+* **Constraint-free target enumeration with blocking clauses:** Sudhir et al., *Pushan* (NDSS 2027, to appear).
+* **Moore partition refinement (quotient minimization):** R. Paige and R. E. Tarjan (SIAM J. Computing, 1987).
+* **Bisection-based cut refinement:** A. Zeller and R. Hildebrandt, delta debugging (IEEE TSE 2002).
+
+## Tools, Libraries, and Infrastructure
+
+* **Capstone:** AArch64 instruction decoding.
+* **Z3:** SMT solving for constant promotion, pruned-cut verification, self-call matching, and quotient re-synthesis.
+* **Unicorn:** per-instruction differential testing and co-simulation of the AArch64 lifter.
+* **IDA Pro 9.5 (Hex-Rays 9.5.0.261001):** headless decompilation listings.
+* **Clang:** compiling the AArch64 test binary and the devirtualized C output (`-O2`).
+* **Python:** `sorted()` reference oracle for differential checks.
+* **Wine** and **Box64:** running the Windows Code Virtualizer ARM64 demo in an arm64 Linux container.
+* **VMProtect** (VMProtect Software, v3.12) and **Code Virtualizer** (Oreans Technologies, v4.0.1.0 ARM64 demo): the evaluated protectors.
+
+## Prior Devirtualizers and Related Work
+
+* **Static lift-and-fold and constraint-free devirtualizers:** SATURN (P. Garba and M. Favaro), Mergen (NaC-L), Dna (C. Skees), MogVMP (eversinc33), BLARE2 (Aftermath Labs / Back Engineering), and Pushan (Sudhir et al.).
+* **Handler-recognition and VPC-based tools:** R. Rolles, VTIL / NoVMP (C. Bölük), Rotalumé (M. Sharif et al.), and J. Kinder.
+* **Trace, taint, and symbolic devirtualizers:** K. Coogan et al., B. Yadegari et al., VMHunt (D. Xu et al.), J. Salwan et al., Thalium, hackyboiz, and VMPredator (Kim, Lee, and Cho).
+* **Synthesis and MBA deobfuscation:** Syntia (T. Blazytko et al.), Xyntia (G. Menguy et al.), MBA-Blast (B. Liu et al.), SiMBA / GAMBA (B. Reichenwallner and P. Meerwald-Stadler), CoBRA and Remill (Trail of Bits), `egg` (M. Willsey et al.), and Bitwuzla (A. Niemetz and M. Preiner).
+* **Obfuscation and anti-analysis literature:** Loki (M. Schloegel et al.), S. Banescu et al., M. Ollivier et al., X-Force (F. Peng et al.), SaMBA, D. Kalysch, CodeDefender / Tether, Zhang et al., M. Li et al., `fprem-anti-emulation` (packmad), and asmMBA.
