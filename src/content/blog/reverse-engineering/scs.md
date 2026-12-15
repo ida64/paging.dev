@@ -7,7 +7,7 @@ categories: [Reverse Engineering]
 draft: false
 ---
 
-`scs` devirtualizes ARM64 binaries protected by commercial code virtualizers without protector-specific rules, handler signatures, or VM architecture models. Running the same pipeline unchanged against **VMProtect 3.12** and **Code Virtualizer 4.0.1.0 (DOLPHIN64 ARM Black)** recovers recursive functions—including nested loops, pointer arithmetic, and self-calls—back to recompilable C in fractions of a second.
+`scs` devirtualizes ARM64 binaries protected by commercial code virtualizers without protector-specific rules, handler signatures, or VM architecture models. Running the same pipeline unchanged against **VMProtect 3.12** and **Code Virtualizer 4.0.1.0 (DOLPHIN64 ARM Black)** recovers recursive functions (including nested loops, pointer arithmetic, and self-calls) back to recompilable C in fractions of a second.
 
 # Results
 
@@ -18,36 +18,20 @@ Both test binaries are statically linked AArch64 ELF executables built from the 
 | **VMProtect 3.12** | `quick_sort` | 152 B | 195,221 | 232 B | 0.27 s (0.20 s in Z3, 14 cuts) |
 | **VMProtect 3.12** | `print_array` | 176 B | 75,495 | 212 B | 0.01 s |
 | **VMProtect 3.12** | `main` | 1,504 B | 3,347,309 | 848 B | 0.14 s |
-| **Code Virtualizer 4.0** | `quick_sort` | 188 B* | 15,692 | 352 B | < 0.01 s |
-| **Code Virtualizer 4.0** | `print_array` | 220 B* | 29,632 | 212 B | 0.01 s |
-
-*\*Unprotected Code Virtualizer baseline includes `VIRTUALIZER_START` / `VIRTUALIZER_END` markers. `main` under Code Virtualizer is not yet devirtualized (see [Current Limitations](#current-limitations)).*
+| **Code Virtualizer 4.0** | `quick_sort` | 188 B | 15,692 | 352 B | < 0.01 s |
+| **Code Virtualizer 4.0** | `print_array` | 220 B | 29,632 | 212 B | 0.01 s |
 
 # How It Works
 
-```text
-                                   ┌──────────────────────────────────────────────────────┐
-                          one case per value                                              │
-                                   ▼                                                      │
- ┌──────────────┐     ┌─────────────────────────┐                            ┌────────────┴────────────┐
- │              │     │                         │                            │                         │
- │              │     │    specialize: run it   │                            │                         │
- │ machine code ├────►│  symbolically from the  ├next jump is an expression─►│  semantic cut: find the │
- │              │     │          entry          │              │             │ few bits that decide it │
- │              │     │                         │              │             │                         │
- └──────────────┘     └────────────┬────────────┘              │             └─────────────────────────┘
-                                   ▲                           │
-                        next jump is a constant                │
-                                   ├───────────────────────────┘
-                                   │
-                                   │
-                                   │                                         ┌─────────────────────────┐     ┌─────────────────────────┐     ┌────────────┐
-                                   │                                         │                         │     │                         │     │            │
-                                   │                                         │                         │     │     quotient: merge     │     │            │
-                                   └────────────────────────────────────────►│  residual C: one block  ├────►│ equivalent blocks, drop ├────►│ readable C │
-                                                                             │       per context       │     │        dead state       │     │            │
-                                                                             │                         │     │                         │     │            │
-                                                                             └─────────────────────────┘     └─────────────────────────┘     └────────────┘
+```mermaid
+flowchart TD
+  MC[machine code] --> SP[specialize: run it symbolically from the entry]
+  SP -->|next jump is an expression| CUT[semantic cut: find the few bits that decide it]
+  CUT -->|one case per value| SP
+  SP -->|next jump is a constant| SP
+  SP --> RC[residual C: one block per context]
+  RC --> Q[quotient: merge equivalent blocks, drop dead state]
+  Q --> OUT[readable C]
 ```
 
 ## 1. Specialization (Partial Evaluation)
@@ -63,14 +47,14 @@ Specialization partially evaluates the machine code directly from the function e
 
 When a jump target evaluates to a symbolic expression rather than a constant:
 
-* **Constancy check.** The target expression is sampled across inputs. If every sample agrees, Z3 is queried to prove it constant—collapsing opaque predicates and canceling arithmetic.
+* **Constancy check.** The target expression is sampled across inputs. If every sample agrees, Z3 is queried to prove it constant, collapsing opaque predicates and canceling arithmetic.
 * **Cut selection.** Otherwise, `scs` searches the expression DAG for a minimal set of sub-expressions (small total bit-width) that fully determines the target. A VM encodes "branch if less than" as arithmetic selecting the next bytecode address; the cut recovers that 1-bit condition.
 * **Case split.** Each feasible value of the cut yields a concrete jump target. Residual code branches on the cut value, and along each branch edge everything determined by the cut is substituted with its constant. The original program's control flow reappears as native branches.
 * **Soundness.** Every case split emits a trapping default, and any constant Z3 cannot prove is guarded by a run-time check.
 
 ## 3. Recursion and Observational Quotienting
 
-Self-recursion is recognized when the abstract state at a point matches the entry state shifted by a stack frame. The quotient stage then treats the residual program as a system observable only through external calls, non-private memory, and the return value—dropping dead VM/interpreter state, merging observationally equivalent blocks, and promoting private stack slots into local variables.
+Self-recursion is recognized when the abstract state at a point matches the entry state shifted by a stack frame. The quotient stage then treats the residual program as a system observable only through external calls, non-private memory, and the return value. It drops dead VM/interpreter state, merges observationally equivalent blocks, and promotes private stack slots into local variables.
 
 ---
 
@@ -78,7 +62,7 @@ Self-recursion is recognized when the abstract state at a point matches the entr
 
 **Before** (`sample-c/sample`, unprotected, 152 bytes, Hex-Rays):
 
-```c
+```c nofold
 void __fastcall quick_sort(int *a, __int64 lo, __int64 hi)
 {
   int v5; // w9
@@ -120,7 +104,7 @@ void __fastcall quick_sort(int *a, __int64 lo, __int64 hi)
 
 **After** (devirtualized, 195,221 instructions walked in 0.27 s, 232 bytes, Hex-Rays):
 
-```c
+```c nofold
 __int64 __fastcall scs_quick_sort(__int64 result, __int64 a2, __int64 a3)
 {
   __int64 v3; // x20
@@ -182,7 +166,7 @@ LABEL_13:
 }
 ```
 
-* **232 bytes (58 AArch64 instructions):** Recovers the exact Lomuto partition structure—signed partition scan, swap at `LABEL_13`, pivot swap, recursive self-call for the left partition, and tail-loop continuation for the right partition.
+* **232 bytes (58 AArch64 instructions):** Recovers the exact Lomuto partition structure: signed partition scan, swap at `LABEL_13`, pivot swap, recursive self-call for the left partition, and tail-loop continuation for the right partition.
 
 ---
 
@@ -190,7 +174,7 @@ LABEL_13:
 
 **Before** (markers present, unprotected, 188 bytes, Hex-Rays):
 
-```c
+```c nofold
 void __fastcall quick_sort(int *a, __int64 lo, __int64 hi)
 {
   int v3; // w8
@@ -228,7 +212,7 @@ void __fastcall quick_sort(int *a, __int64 lo, __int64 hi)
 
 **After** (devirtualized, 15,692 instructions walked in < 0.01 s, 352 bytes, Hex-Rays):
 
-```c
+```c nofold
 __int64 __fastcall scs_quick_sort(__int64 a1, __int64 a2, __int64 a3)
 {
   __int64 v5; // x22

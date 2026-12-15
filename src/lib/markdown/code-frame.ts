@@ -3,6 +3,7 @@
  *
  * <pre> を div.code-frame で包み、右上に操作ボタン (Lucide アイコン) を並べる。
  * 8 行を超えるブロックは code-frame--foldable + code-frame--folded (初期折りたたみ)。
+ * Fence meta `nofold` disables folding for that block.
  * 折りたたみ・コピー・全画面の挙動はクライアント側スクリプトが担当。
  */
 import type { Element, ElementContent, Properties } from 'hast';
@@ -78,7 +79,9 @@ export function codeFrameTransformer(options?: FrameOptions): ShikiTransformer {
       if (preIndex === -1) return;
 
       const lineCount = this.source.replace(/\n$/, '').split('\n').length;
-      const foldable = lineCount > FOLD_LINE_THRESHOLD;
+      // A `nofold` flag in the fence meta keeps a long block fully expanded.
+      const noFold = /(?:^|\s)nofold(?:\s|$)/.test(this.options.meta?.__raw ?? '');
+      const foldable = !noFold && lineCount > FOLD_LINE_THRESHOLD;
       const multiline = lineCount > 1;
 
       const wrapperProperties: Record<string, string> = { class: 'code-frame' };
