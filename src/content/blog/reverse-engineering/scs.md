@@ -328,28 +328,28 @@ zig cc -target aarch64-linux-musl -O2 -g -static -fno-pie # image base 0x1000000
 
 ## Algorithmic and Theoretical Foundations
 
-* **Partial evaluation, the first Futamura projection, and "The Trick":** Y. Futamura (1971/1999); N. D. Jones, C. K. Gomard, and P. Sestoft, *Partial Evaluation and Automatic Program Generation* (1993).
-* **Under-constrained symbolic starting state:** P. Godefroid, *Micro execution* (ICSE 2014); D. A. Ramos and D. Engler, *Under-constrained symbolic execution* (USENIX Security 2015).
-* **Self-composition (two-copy sufficiency check for pruned cuts):** G. Barthe, P. R. D'Argenio, and T. Rezk (IEEE CSFW 2004).
-* **Constraint-free target enumeration with blocking clauses:** Sudhir et al., *Pushan* (NDSS 2027, to appear).
-* **Moore partition refinement (quotient minimization):** R. Paige and R. E. Tarjan (SIAM J. Computing, 1987).
-* **Bisection-based cut refinement:** A. Zeller and R. Hildebrandt, delta debugging (IEEE TSE 2002).
+* **Partial evaluation, the first Futamura projection, and "The Trick":** Y. Futamura, [*Partial Evaluation of Computation Process: An Approach to a Compiler-Compiler*](https://doi.org/10.1023/A:1010095604496) (1971, reprinted 1999); N. D. Jones, C. K. Gomard, and P. Sestoft, [*Partial Evaluation and Automatic Program Generation*](https://www.itu.dk/~sestoft/pebook/) (1993).
+* **Under-constrained symbolic starting state:** P. Godefroid, [*Micro execution*](https://www.microsoft.com/en-us/research/publication/micro-execution/) (ICSE 2014); D. A. Ramos and D. Engler, [*Under-constrained symbolic execution*](https://www.usenix.org/conference/usenixsecurity15/technical-sessions/presentation/ramos) (USENIX Security 2015).
+* **Self-composition (two-copy sufficiency check for pruned cuts):** G. Barthe, P. R. D'Argenio, and T. Rezk, [*Secure Information Flow by Self-Composition*](https://dblp.org/rec/conf/csfw/BartheDR04) (IEEE CSFW 2004).
+* **Constraint-free target enumeration with blocking clauses:** Sudhir et al., [*Pushan*](https://arxiv.org/abs/2603.18355) (NDSS 2027, to appear).
+* **Moore partition refinement (quotient minimization):** R. Paige and R. E. Tarjan, [*Three Partition Refinement Algorithms*](https://doi.org/10.1137/0216062) (SIAM J. Computing, 1987).
+* **Bisection-based cut refinement:** A. Zeller and R. Hildebrandt, [*Simplifying and Isolating Failure-Inducing Input*](https://doi.org/10.1109/32.988498) (delta debugging, IEEE TSE 2002).
 
 ## Tools, Libraries, and Infrastructure
 
-* **Capstone:** AArch64 instruction decoding.
-* **Z3:** SMT solving for constant promotion, pruned-cut verification, self-call matching, and quotient re-synthesis.
-* **Unicorn:** per-instruction differential testing and co-simulation of the AArch64 lifter.
-* **IDA Pro 9.5 (Hex-Rays 9.5.0.261001):** headless decompilation listings.
-* **Clang:** compiling the AArch64 test binary and the devirtualized C output (`-O2`).
-* **Python:** `sorted()` reference oracle for differential checks.
-* **Wine** and **Box64:** running the Windows Code Virtualizer ARM64 demo in an arm64 Linux container.
-* **VMProtect** (VMProtect Software, v3.12) and **Code Virtualizer** (Oreans Technologies, v4.0.1.0 ARM64 demo): the evaluated protectors.
+* **[Capstone](https://www.capstone-engine.org/):** AArch64 instruction decoding.
+* **[Z3](https://github.com/Z3Prover/z3):** SMT solving for constant promotion, pruned-cut verification, self-call matching, and quotient re-synthesis.
+* **[Unicorn](https://www.unicorn-engine.org/):** per-instruction differential testing and co-simulation of the AArch64 lifter.
+* **[IDA Pro 9.5](https://hex-rays.com/ida-pro) (Hex-Rays 9.5.0.261001):** headless decompilation listings.
+* **[Clang](https://clang.llvm.org/):** compiling the AArch64 test binary and the devirtualized C output (`-O2`).
+* **Python:** [`sorted()`](https://docs.python.org/3/library/functions.html#sorted) reference oracle for differential checks.
+* **[Wine](https://www.winehq.org/)** and **[Box64](https://github.com/ptitSeb/box64):** running the Windows Code Virtualizer ARM64 demo in an arm64 Linux container.
+* **[VMProtect](https://vmpsoft.com/)** (VMProtect Software, v3.12) and **[Code Virtualizer](https://www.oreans.com/codevirtualizer.php)** (Oreans Technologies, v4.0.1.0 ARM64 demo): the evaluated protectors.
 
 ## Prior Devirtualizers and Related Work
 
-* **Static lift-and-fold and constraint-free devirtualizers:** SATURN (P. Garba and M. Favaro), Mergen (NaC-L), Dna (C. Skees), MogVMP (eversinc33), BLARE2 (Aftermath Labs / Back Engineering), and Pushan (Sudhir et al.).
-* **Handler-recognition and VPC-based tools:** R. Rolles, VTIL / NoVMP (C. Bölük), Rotalumé (M. Sharif et al.), and J. Kinder.
-* **Trace, taint, and symbolic devirtualizers:** K. Coogan et al., B. Yadegari et al., VMHunt (D. Xu et al.), J. Salwan et al., Thalium, hackyboiz, and VMPredator (Kim, Lee, and Cho).
-* **Synthesis and MBA deobfuscation:** Syntia (T. Blazytko et al.), Xyntia (G. Menguy et al.), MBA-Blast (B. Liu et al.), SiMBA / GAMBA (B. Reichenwallner and P. Meerwald-Stadler), CoBRA and Remill (Trail of Bits), `egg` (M. Willsey et al.), and Bitwuzla (A. Niemetz and M. Preiner).
-* **Obfuscation and anti-analysis literature:** Loki (M. Schloegel et al.), S. Banescu et al., M. Ollivier et al., X-Force (F. Peng et al.), SaMBA, D. Kalysch, CodeDefender / Tether, Zhang et al., M. Li et al., `fprem-anti-emulation` (packmad), and asmMBA.
+* **Static lift-and-fold and constraint-free devirtualizers:** [SATURN](https://arxiv.org/abs/1909.01752) (P. Garba and M. Favaro), [Mergen](https://github.com/NaC-L/Mergen) (NaC-L), [Dna](https://github.com/Colton1skees/Dna) (C. Skees), [MogVMP](https://github.com/eversinc33/MogVMP) (eversinc33), [BLARE2](https://back.engineering/blare) (Aftermath Labs / Back Engineering), and [Pushan](https://arxiv.org/abs/2603.18355) (Sudhir et al.).
+* **Handler-recognition and VPC-based tools:** R. Rolles, [*Unpacking Virtualization Obfuscators*](https://static.usenix.org/events/woot09/tech/full_papers/rolles.pdf) (WOOT 2009); [VTIL](https://github.com/vtil-project/VTIL-Core) / [NoVMP](https://github.com/can1357/NoVmp) (C. Bölük); Rotalumé, M. Sharif et al., [*Automatic Reverse Engineering of Malware Emulators*](https://dblp.org/rec/conf/sp/SharifLGL09) (IEEE S&P 2009); and J. Kinder, [*Towards Static Analysis of Virtualization-Obfuscated Binaries*](https://doi.org/10.1109/WCRE.2012.16) (WCRE 2012).
+* **Trace, taint, and symbolic devirtualizers:** K. Coogan et al., [*Deobfuscation of Virtualization-Obfuscated Software*](https://doi.org/10.1145/2046707.2046739) (CCS 2011); B. Yadegari et al., [*A Generic Approach to Automatic Deobfuscation of Executable Code*](https://www.ieee-security.org/TC/SP2015/papers-archived/6949a674.pdf) (IEEE S&P 2015); VMHunt, D. Xu et al. ([CCS 2018](https://doi.org/10.1145/3243734.3243827)); J. Salwan et al., [*Symbolic Deobfuscation: From Virtualized Code Back to the Original*](https://doi.org/10.1007/978-3-319-93411-2_17) (DIMVA 2018); [Thalium](https://blog.thalium.re/posts/llvm-powered-devirtualization/); [hackyboiz](https://hackyboiz.github.io/); and VMPredator, Kim, Lee, and Cho ([arXiv](https://arxiv.org/abs/2605.30902)).
+* **Synthesis and MBA deobfuscation:** [Syntia](https://github.com/RUB-SysSec/syntia) (T. Blazytko et al.), [Xyntia](https://github.com/binsec/xyntia) (G. Menguy et al.), [MBA-Blast](https://www.usenix.org/conference/usenixsecurity21/presentation/liu-binbin) (B. Liu et al.), [SiMBA](https://github.com/DenuvoSoftwareSolutions/SiMBA) / [GAMBA](https://arxiv.org/abs/2305.06763) (B. Reichenwallner and P. Meerwald-Stadler), [CoBRA](https://blog.trailofbits.com/2026/04/03/simplifying-mba-obfuscation-with-cobra/) and [Remill](https://github.com/lifting-bits/remill) (Trail of Bits), [`egg`](https://egraphs-good.github.io/) (M. Willsey et al.), and [Bitwuzla](https://bitwuzla.github.io/) (A. Niemetz and M. Preiner).
+* **Obfuscation and anti-analysis literature:** [Loki](https://www.usenix.org/conference/usenixsecurity22/presentation/schloegel) (M. Schloegel et al.), S. Banescu et al., [*Code Obfuscation Against Symbolic Execution Attacks*](https://doi.org/10.1145/2991079.2991114) (ACSAC 2016), M. Ollivier et al., [*How to Kill Symbolic Deobfuscation for Free*](https://doi.org/10.1145/3359789.3359812) (ACSAC 2019), [X-Force](https://usenix.org/node/184514) (F. Peng et al.), SaMBA, A. Kalysch et al., [*VMAttack*](https://doi.org/10.1145/3098954.3098995) (ARES 2017), [CodeDefender](https://codedefender.io/) / Tether, Zhang et al., M. Li et al., `fprem-anti-emulation` (packmad), and asmMBA.
