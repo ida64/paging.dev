@@ -57,8 +57,6 @@ When a jump target evaluates to a symbolic expression rather than a constant:
 
 Self-recursion is recognized when the abstract state at a point matches the entry state shifted by a stack frame. The quotient stage then treats the residual program as a system observable only through external calls, non-private memory, and the return value. It drops dead VM/interpreter state, merges observationally equivalent blocks, and promotes private stack slots into local variables.
 
----
-
 # Sample 1: VMProtect 3.12 (`quick_sort`)
 
 **Before** (`sample-c/sample`, unprotected, 152 bytes, Hex-Rays):
@@ -168,8 +166,6 @@ LABEL_13:
 ```
 
 * **232 bytes (58 AArch64 instructions):** Recovers the exact Lomuto partition structure: signed partition scan, swap at `LABEL_13`, pivot swap, recursive self-call for the left partition, and tail-loop continuation for the right partition.
-
----
 
 # Sample 2: Code Virtualizer 4.0.1.0 (`quick_sort`)
 
@@ -301,8 +297,6 @@ LABEL_12:
 ```
 
 * **Signedness bug in Code Virtualizer 4.0.1.0:** The recovered comparisons (`v12 >= v10`, `v10 > *v16`) are `unsigned int`, whereas the original `quick_sort` compares signed `int`. **That is not a recovery error**! Code Virtualizer 4.0.1.0 demo mis-virtualizes the signed comparison as unsigned, causing the protected binary itself to misorder negative numbers. `scs` reproduces the protected binary's actual semantics, and differential testing against the protected function executed natively passes.
-
----
 
 # Build & Protection Settings
 
