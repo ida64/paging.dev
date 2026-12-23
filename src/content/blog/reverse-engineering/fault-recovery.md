@@ -4,7 +4,7 @@ description: "Running a Linux driver call as a transaction on Hypervisor.framewo
 date: 2026-12-23
 tags: [hypervisor, linux, arm64]
 categories: [Reverse Engineering]
-draft: true
+draft: false
 ---
 
 When a driver oopses halfway through a call, Linux kills the task and keeps going, but the driver's mess stays: locks held, lists half linked, memory leaked. I wanted to see if a hypervisor could undo all of it, so that a crashed call just returns `-EIO`.
