@@ -3,7 +3,7 @@ title: "Recovering from kernel oopses with hypervisor rollback"
 description: "Running a Linux driver call as a transaction on Hypervisor.framework: if the kernel oopses partway through, the hypervisor rewinds the machine and the caller gets -EIO."
 date: 2026-12-23
 tags: [hypervisor, linux, arm64]
-categories: [Reverse Engineering]
+categories: [Low Level Engineering]
 draft: false
 ---
 

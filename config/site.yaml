@@ -43,6 +43,7 @@ i18n:
 # -----------------------------------------------------------------------------
 categoryMap:
   Reverse Engineering: reverse-engineering
+  Low Level Engineering: low-level-engineering
 
 # -----------------------------------------------------------------------------
 # SNS リンク (右サイドバーのプロフィールに表示。キー: 表示用 ID)
