@@ -21,6 +21,17 @@ blr  x9             // the driver's handler
 hvc  #HVC_COMMIT    // it returned, so keep the changes
 ```
 
+```mermaid
+flowchart LR
+  E["enter: snapshot,<br/>write-protect RAM"] --> R[handler runs]
+  R -->|first write to a page| L[log old page]
+  L --> R
+  R -->|returns| C["commit:<br/>drop log, send I/O"]
+  R -->|oopses| B["roll back:<br/>restore, discard I/O"]
+  C --> OK[handler's result]
+  B --> T["trampoline:<br/>flush TLB"] --> EIO["-EIO"]
+```
+
 - **Enter** saves the CPU state and makes guest RAM read-only at stage 2.
 - **The first write to each page** faults to the VMM, which copies the old page to an undo log and allows the write.
 - **Commit** drops the log.
