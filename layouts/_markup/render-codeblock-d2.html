@@ -1,0 +1,9 @@
+{{- /* readFile, not resources.Get: the dev server caches a missing resource and never picks up the new SVG. */ -}}
+{{- $file := printf "assets/d2/%s.svg" (.Inner | strings.TrimSpace | sha256) -}}
+{{- if fileExists $file -}}
+{{- $svg := readFile $file -}}
+{{- $size := index (findRESubmatch `width="(\d+)" height="(\d+)"` $svg 1) 0 -}}
+<p class="diagram"><img src="{{ ($svg | resources.FromString (printf "d2/%s.svg" (sha256 $svg))).RelPermalink }}" alt="{{ .Attributes.alt }}" width="{{ index $size 1 }}" height="{{ index $size 2 }}" loading="lazy"></p>
+{{- else -}}
+{{- errorf "%s: no rendered SVG for D2 block; run scripts/render-d2.py" .Position -}}
+{{- end -}}

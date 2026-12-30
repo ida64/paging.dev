@@ -21,15 +21,24 @@ blr  x9             // the driver's handler
 hvc  #HVC_COMMIT    // it returned, so keep the changes
 ```
 
-```mermaid
-flowchart LR
-  E["enter: snapshot,<br/>write-protect RAM"] --> R[handler runs]
-  R -->|first write to a page| L[log old page]
-  L --> R
-  R -->|returns| C["commit:<br/>drop log, send I/O"]
-  R -->|oopses| B["roll back:<br/>restore, discard I/O"]
-  C --> OK[handler's result]
-  B --> T["trampoline:<br/>flush TLB"] --> EIO["-EIO"]
+```d2 {alt="Flow of one transaction: enter, run the handler, then commit or roll back"}
+direction: right
+enter: "enter: snapshot,\nwrite-protect RAM" {class: start}
+run: handler runs
+log: log old page
+commit: "commit: drop log,\nsend I/O" {class: good}
+rollback: "roll back: restore,\ndiscard I/O" {class: bad}
+ok: "handler's result" {class: end}
+tramp: "trampoline:\nflush TLB"
+eio: "-EIO" {class: end}
+
+enter -> run
+run -> log: "first write\nto a page"
+log -> run
+run -> commit: returns
+run -> rollback: oopses
+commit -> ok
+rollback -> tramp -> eio
 ```
 
 - **Enter** saves the CPU state and makes guest RAM read-only at stage 2.

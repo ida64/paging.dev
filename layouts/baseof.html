@@ -13,6 +13,7 @@
     <a href="/about/">about</a> |
     <a href="/rss.xml">rss</a>
   </nav>
+  <button type="button" id="theme" hidden>dark</button>
 </header>
 <main>
 {{ block "main" . }}{{ end }}
@@ -21,10 +22,8 @@
   <form action="/search/"><label>Search: <input type="search" name="q"></label></form>
   <p>© {{ now.Year }} {{ site.Params.author }} | <a href="{{ site.Params.github }}">github</a></p>
 </footer>
-{{- if .Store.Get "mermaid" }}
-{{- with resources.Get "js/mermaid.js" | minify | fingerprint }}
-<script type="module" src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"></script>
-{{- end }}
+{{- with resources.Get "js/theme.js" | minify | fingerprint }}
+<script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"></script>
 {{- end }}
 </body>
 </html>

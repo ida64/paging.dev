@@ -44,17 +44,27 @@ Where this post says something was seen in emulation, these limits apply:
 
 ## The Boot Chain
 
-```mermaid
-flowchart TD
-  S2["stage2 on BPMP 0x40020000"] --> P80["payload80 EL3 0x80000000 (Game Boy emulator + MIPS guest)"]
-  P80 -->|descriptor slot 0x80168830| BL["bootloader 0x88000000 menu"]
-  BL -->|slot holds real descriptor| P90["payload90 0xC39E40"]
-  P90 --> P98["payload98 on BPMP 0xD2F960 (Supervision emulator)"]
-  P90 --> A0["payloadA0: patchers + Loader, sm, fs_mitm KIPs"]
-  BL -.->|only if slot still holds static descriptor| D90[decoy layer 0xA81750]
-  D90 -.-> D98[decoy BPMP layer 0xB774C0]
-  D90 -.-> DT[decoy table: hello-world KIP]
-  D90 -.->|TPIDR_EL3 marker absent| BRICK[BOOT0 scramble + eMMC lock]
+```d2 {alt="SX OS boot chain: the real path from stage2 to the payloads, and the decoy path"}
+s2: "stage2\nBPMP, 0x40020000" {class: start}
+p80: "payload80\nEL3, 0x80000000\nGame Boy emulator + MIPS guest"
+bl: "bootloader menu\n0x88000000"
+p90: "payload90\n0xC39E40"
+p98: "payload98\nBPMP, 0xD2F960\nSupervision emulator"
+a0: "payloadA0\npatchers + Loader,\nsm, fs_mitm KIPs" {class: end}
+d90: "decoy layer\n0xA81750" {class: decoy}
+d98: "decoy BPMP layer\n0xB774C0" {class: decoy}
+dt: "decoy table\nhello-world KIP" {class: decoy}
+brick: "BOOT0 scramble\n+ eMMC lock" {class: bad}
+
+s2 -> p80
+p80 -> bl: "descriptor slot 0x80168830"
+bl -> p90: "slot holds\nreal descriptor"
+p90 -> p98
+p90 -> a0
+bl -> d90: "only if slot still holds\nstatic descriptor" {style.stroke-dash: 4}
+d90 -> d98: {style.stroke-dash: 4}
+d90 -> dt: {style.stroke-dash: 4}
+d90 -> brick: "TPIDR_EL3\nmarker absent" {style.stroke-dash: 4}
 ```
 
 ## Stage 2

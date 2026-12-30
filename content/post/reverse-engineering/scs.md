@@ -23,16 +23,21 @@ Both test binaries are statically linked AArch64 ELF executables built from the 
 
 # How It Works
 
-```mermaid
-flowchart TD
-  MC[machine code] --> SP[specialize: run it symbolically from the entry]
-  SP --> J{next jump?}
-  J -->|constant| SP
-  J -->|expression| CUT[semantic cut: find the few bits that decide it]
-  CUT -->|one case per value| SP
-  SP -->|fixpoint reached| RC[residual C: one block per context]
-  RC --> Q[quotient: merge equivalent blocks, drop dead state]
-  Q --> OUT[readable C]
+```d2 {alt="Pipeline from machine code through specialization and quotienting to readable C"}
+mc: machine code {class: start}
+sp: "specialize: run it\nsymbolically from the entry"
+jump: "next jump?" {class: cond}
+cut: "semantic cut: find the\nfew bits that decide it"
+rc: "residual C:\none block per context"
+quot: "quotient: merge equivalent\nblocks, drop dead state"
+out: readable C {class: end}
+
+mc -> sp -> jump
+sp <- jump: constant
+jump -> cut: expression
+sp <- cut: one case per value
+sp -> rc: fixpoint reached
+rc -> quot -> out
 ```
 
 ## 1. Specialization: Deciding What Folds
@@ -47,27 +52,42 @@ A virtualized function computes `I(B, x)`: an interpreter `I` over static data `
 
 Promotion of a dynamic term `e` used as a target, address or stored value:
 
-```mermaid
-flowchart LR
-  E[term e] --> S{free symbols?}
-  S -->|none| F[fold to constant]
-  S -->|some| R[evaluate on random inputs]
-  R --> A{all results equal c?}
-  A -->|no| D[keep dynamic]
-  A -->|yes| Q["SMT: e ≠ c"]
-  Q -->|UNSAT| P[promote to c]
-  Q -->|SAT| M[keep dynamic, save model as a sample]
-  Q -->|timeout| D
+```d2 {alt="How a term is promoted to a constant: random evaluation, then an SMT check"}
+e: term e {class: start}
+free: "free symbols?" {class: cond}
+fold: fold to constant {class: good}
+eval: "evaluate on\nrandom inputs"
+same: "all results equal c?" {class: cond}
+smt: "SMT: e ≠ c"
+prom: promote to c {class: good}
+dyn: keep dynamic {class: end}
+model: "keep dynamic, save\nmodel as a sample" {class: end}
+
+e -> free
+free -> fold: none
+free -> eval: some
+eval -> same
+same -> smt: yes
+same -> dyn: no
+smt -> prom: UNSAT
+smt -> dyn: timeout
+smt -> model: SAT
 ```
 
 Contexts at one program point, keyed by what the block read. Two arrivals at a branch handler with different VPCs get different contexts:
 
-```mermaid
-flowchart LR
-  PC[handler entry pc] --> V1["vpc = 0x1F72"]
-  PC --> V2["vpc = 0x1FAA"]
-  V1 --> K1["key = k0"] --> C1[context 1]
-  V2 --> K2["key = k0"] --> C2[context 2]
+```d2 {alt="One handler entry pc split into two contexts by vpc"}
+direction: right
+pc: handler entry pc {class: start}
+v1: "vpc = 0x1F72"
+v2: "vpc = 0x1FAA"
+k1: "key = k0"
+k2: "key = k0"
+c1: context 1 {class: end}
+c2: context 2 {class: end}
+
+pc -> v1 -> k1 -> c1
+pc -> v2 -> k2 -> c2
 ```
 
 ## 2. Semantic Cuts: Turning Symbolic Jumps into Branches
@@ -103,26 +123,38 @@ output: (T, C) with T a set of (target v, assignments A_v) | Unresolved
 
 For `if (x > 5)` behind an MBA branch handler, the slice runs `sub x, 5 → flags → le → mux → vpc'`. The cut candidates are 1, 3 and 64 bits wide, so `scs` picks `le`, enumerates two handler addresses, and specializes each with `le` fixed.
 
-```mermaid
-flowchart LR
-  X["x (64 bits)"] --> SUB["sub x, 5"]
-  SUB --> FL["ZF, SF, OF (3 bits)"]
-  FL --> LE["le (1 bit)"]
-  LE --> MUX[MBA mux]
-  K[VM key, handler table] --> MUX
-  MUX --> T["next vpc"]
-  classDef cut stroke:#e5534b,stroke-width:3px
-  class LE cut
+```d2 {alt="Slice of the next vpc, with the cut at the 1-bit le node"}
+direction: right
+x: "x\n64 bits" {class: start}
+sub: "sub x, 5"
+flags: "ZF, SF, OF\n3 bits"
+le: "le\n1 bit" {
+  class: bad
+  style.stroke-width: 3
+}
+mux: MBA mux
+key: "VM key,\nhandler table"
+next: next vpc {class: end}
+
+x -> sub -> flags -> le -> mux
+key -> mux
+mux -> next
 ```
 
 The narrowest cut is `le`. Enumerating it turns the computed jump into a native branch:
 
-```mermaid
-flowchart LR
-  B[superblock] --> SW{"le"}
-  SW -->|0| H1["handler @ 0x1F72<br/>le = 0, specialized"]
-  SW -->|1| H2["handler @ 0x1FAA<br/>le = 1, specialized"]
-  SW -.->|any other value| TR[trap]
+```d2 {alt="A superblock branching on le to two specialized handlers, or a trap"}
+direction: right
+b: superblock {class: start}
+le: {class: cond}
+h1: "handler @ 0x1F72\nle = 0, specialized"
+h2: "handler @ 0x1FAA\nle = 1, specialized"
+trap: trap {class: bad}
+
+b -> le
+le -> h1: 0
+le -> h2: 1
+le -> trap: any other value {style.stroke-dash: 4}
 ```
 
 
@@ -134,29 +166,35 @@ flowchart LR
 
 Without and with self-call recognition:
 
-```mermaid
-flowchart LR
-  subgraph U[Unrolled]
-    direction TB
-    U0[level 0] --> U1[level 1] --> U2[level 2] --> U3["... (about 45 KB)"]
-  end
-  subgraph R[Recognized]
-    direction TB
-    R0[quick_sort body] -->|"state matches entry, one frame down"| R1["call quick_sort(a, lo, p - 1)"]
-    R1 --> R0
-  end
+```d2 {alt="Unrolled recursion levels compared with a recognized recursive call"}
+unrolled: Unrolled {
+  l0: level 0 {class: start}
+  l1: level 1
+  l2: level 2
+  more: "... (about 45 KB)" {class: bad}
+  l0 -> l1 -> l2 -> more
+}
+recognized: Recognized {
+  body: quick_sort body {class: start; elk-layer-constraint: first}
+  call: "call quick_sort(a, lo, p - 1)" {class: good}
+  body -> call: "state matches entry,\none frame down"
+  call -> body
+}
 ```
 
 The output stage, from residual graph to C:
 
-```mermaid
-flowchart LR
-  G[residual graph] --> L[liveness by two-copy testing]
-  L --> C[compose chains]
-  C --> M[merge by partition refinement]
-  M --> S[re-synthesize terms, SMT-checked]
-  S --> F[frame-free slots become variables]
-  F --> O[C, one function per root]
+```d2 {alt="Quotienting steps from the residual graph to C, one function per root"}
+direction: right
+g: "residual\ngraph" {class: start}
+l: "liveness by\ntwo-copy testing"
+c: "compose\nchains"
+m: "merge by\npartition refinement"
+s: "re-synthesize terms,\nSMT-checked"
+f: "frame-free slots\nbecome variables"
+o: "C, one function\nper root" {class: end}
+
+g -> l -> c -> m -> s -> f -> o
 ```
 
 
