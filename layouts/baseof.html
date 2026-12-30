@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="{{ site.Language.Locale }}">
+<head>
+{{ partial "head.html" . }}
+</head>
+<body>
+<header>
+  <b><a href="/">{{ site.Title }}</a></b>
+  <nav>
+    <a href="/archives/">archives</a> |
+    <a href="/categories/">categories</a> |
+    <a href="/tags/">tags</a> |
+    <a href="/about/">about</a> |
+    <a href="/rss.xml">rss</a>
+  </nav>
+</header>
+<main>
+{{ block "main" . }}{{ end }}
+</main>
+<footer>
+  <form action="/search/"><label>Search: <input type="search" name="q"></label></form>
+  <p>© {{ now.Year }} {{ site.Params.author }} | <a href="{{ site.Params.github }}">github</a></p>
+</footer>
+{{- if .Store.Get "mermaid" }}
+{{- with resources.Get "js/mermaid.js" | minify | fingerprint }}
+<script type="module" src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"></script>
+{{- end }}
+{{- end }}
+</body>
+</html>

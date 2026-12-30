@@ -17,18 +17,21 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      HUGO_VERSION: 0.173.2
+      HUGO_SHA256: 39c0e752107a8c38249cc44d5202c702b449a691619f977c4d011bec052c8d02
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6   # version from package.json "packageManager"
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      - name: Install Hugo
+        run: |
+          curl -sSfLo hugo.tar.gz "https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}/hugo_${HUGO_VERSION}_linux-amd64.tar.gz"
+          echo "${HUGO_SHA256}  hugo.tar.gz" | sha256sum -c
+          sudo tar -xzf hugo.tar.gz -C /usr/local/bin hugo
+          rm hugo.tar.gz
+      - run: hugo --minify --panicOnWarning
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: public
 
   deploy:
     needs: build

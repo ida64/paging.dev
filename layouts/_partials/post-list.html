@@ -1,0 +1,8 @@
+{{- /* Context: dict "pages" Pages "start" int */ -}}
+<ol class="posts" start="{{ .start }}">
+{{- range .pages }}
+<li><a href="{{ .RelPermalink }}">{{ .Title }}</a>
+{{- range .GetTerms "categories" }} <small>(<a href="{{ .RelPermalink }}">{{ .Title }}</a>)</small>{{ end }}
+{{ partial "meta.html" . }}</li>
+{{- end }}
+</ol>

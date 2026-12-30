@@ -1,0 +1,26 @@
+{{ define "main" }}
+<article>
+<h1>{{ .Title }}</h1>
+{{- if eq .Type "post" }}
+{{ partial "meta.html" . }}
+{{- if .Fragments.Headings }}
+<details>
+<summary>Contents</summary>
+{{ .TableOfContents }}
+</details>
+{{- end }}
+{{- end }}
+{{ .Content }}
+</article>
+{{- if eq .Type "post" }}
+<hr>
+<nav aria-label="Adjacent posts">
+{{- with .NextInSection }}
+<p>Newer: <a href="{{ .RelPermalink }}" rel="next">{{ .Title }}</a></p>
+{{- end }}
+{{- with .PrevInSection }}
+<p>Older: <a href="{{ .RelPermalink }}" rel="prev">{{ .Title }}</a></p>
+{{- end }}
+</nav>
+{{- end }}
+{{ end }}

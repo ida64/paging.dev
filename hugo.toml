@@ -1,0 +1,36 @@
+baseURL = "https://paging.dev/"
+locale = "en"
+title = "paging.dev"
+timeZone = "America/New_York"
+enableRobotsTXT = true
+capitalizeListTitles = false
+pluralizeListTitles = false
+disableKinds = ["section"]
+
+[params]
+description = "Write-ups on reverse engineering and systems"
+author = "paging"
+github = "https://github.com/ida64"
+
+[pagination]
+pagerSize = 30
+path = "posts"
+
+[outputs]
+home = ["html", "rss"]
+taxonomy = ["html"]
+term = ["html"]
+
+# Feed stays at /rss.xml.
+[outputFormats.rss]
+baseName = "rss"
+
+[markup.goldmark.renderer]
+unsafe = true
+
+[markup.highlight]
+noClasses = false
+
+[markup.tableOfContents]
+startLevel = 1
+endLevel = 2
