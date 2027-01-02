@@ -441,7 +441,7 @@ LABEL_12:
 
 * **Signedness bug in Code Virtualizer 4.0.1.0:** The recovered comparisons (`v12 >= v10`, `v10 > *v16`) are `unsigned int`, whereas the original `quick_sort` compares signed `int`. **That is not a recovery error**! Code Virtualizer 4.0.1.0 demo mis-virtualizes the signed comparison as unsigned, causing the protected binary itself to misorder negative numbers. `scs` reproduces the protected binary's actual semantics, and differential testing against the protected function executed natively passes.
 
-  **Update (December 30, 2026):** This has been reported to Oreans, and they're looking into it.
+  **Update (Dec 30, 2026):** This has been reported to Oreans, and they're looking into it.
 
 # Build & Protection Settings
 

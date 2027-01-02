@@ -152,7 +152,7 @@ details ul { padding-left: 1.2em; }
 details a { color: inherit; text-decoration: none; }
 details a:hover { color: var(--link); text-decoration: underline; }
 
-article { overflow-wrap: break-word; }
+article { overflow-wrap: break-word; text-wrap: pretty; }
 article li { margin: 6px 0; }
 article svg, article img { max-width: 100%; height: auto; }
 figure { margin: 2em 0; }
