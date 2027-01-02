@@ -4,14 +4,14 @@
 {{- $target := "og/default.png" -}}
 {{- if and .IsPage (eq .Type "post") -}}
   {{- $title = .Title -}}
-  {{- $sub = printf "%s | %s" (.Date.Format "2006-01-02") (delimit .Params.tags ", ") -}}
+  {{- $sub = printf "%s  /  %s" (.Date.Format "January 2, 2006") (delimit .Params.tags ", ") -}}
   {{- $target = printf "og/%s.png" (strings.TrimPrefix "/post/" .Path) -}}
 {{- end -}}
 {{- $filters := slice
-  (images.Text site.Title (dict "color" "#ffffff" "size" 40 "x" 60 "y" 24))
-  (images.Text $title (dict "color" "#111111" "size" 68 "linespacing" 14 "x" 60 "y" 160)) -}}
+  (images.Text site.Title (dict "color" "#ffffff" "size" 40 "x" 60 "y" 56))
+  (images.Text $title (dict "color" "#ffffff" "size" 68 "linespacing" 14 "x" 60 "y" 160)) -}}
 {{- with $sub -}}
-  {{- $filters = $filters | append (images.Text . (dict "color" "#5c5f66" "size" 32 "x" 60 "y" 550)) -}}
+  {{- $filters = $filters | append (images.Text . (dict "color" "#dfe5fa" "size" 32 "x" 60 "y" 550)) -}}
 {{- end -}}
 {{- $card := resources.Get "og-base.png" | images.Filter $filters -}}
 {{- return ($card | resources.Copy $target).Permalink -}}

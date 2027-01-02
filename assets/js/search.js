@@ -13,10 +13,14 @@ function row(post, term) {
   const a = document.createElement('a');
   a.href = post.url;
   a.textContent = post.title;
-  const p = document.createElement('p');
-  p.className = 'meta';
-  p.textContent = `${post.date} | ${excerpt(post.text, term)}`;
-  li.append(a, p);
+  const heading = document.createElement('h2');
+  heading.append(a);
+  const date = document.createElement('p');
+  date.className = 'meta';
+  date.textContent = post.date;
+  const text = document.createElement('p');
+  text.textContent = excerpt(post.text, term);
+  li.append(date, heading, text);
   return li;
 }
 
@@ -34,6 +38,4 @@ if (query) {
   } else {
     status.textContent = `Search index failed to load (HTTP ${response.status}).`;
   }
-} else {
-  status.textContent = 'Type a query in the box below.';
 }

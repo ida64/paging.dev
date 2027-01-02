@@ -1,4 +1,5 @@
 {{ define "main" }}
-<h1><a href="/{{ .Data.Plural }}/">{{ .Data.Plural }}</a> / {{ .Title }}</h1>
-{{ partial "post-list.html" (dict "pages" .Pages "start" 1) }}
+<p class="meta"><a href="/{{ .Data.Plural }}/">{{ .Data.Plural | title }}</a></p>
+<h1>{{ .Title }}</h1>
+{{ partial "post-list.html" .Pages }}
 {{ end }}

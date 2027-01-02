@@ -1,5 +1,5 @@
 {{- $prose := .Content | replaceRE `(?s)<pre.*?</pre>` "" -}}
-<p class="meta"><time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2006-01-02" }}</time>
-{{- if gt .Lastmod .Date }} | updated {{ .Lastmod.Format "2006-01-02" }}{{ end }} | {{ $prose | countwords | lang.FormatNumber 0 }} words
-{{- range .GetTerms "tags" }} | <a href="{{ .RelPermalink }}">{{ .Title }}</a>{{ end }}
-{{- if .Draft }} | <b>draft</b>{{ end }}</p>
+<p class="meta"><time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "January 2, 2006" }}</time>
+{{- if gt .Lastmod .Date }} <span>Updated {{ .Lastmod.Format "January 2, 2006" }}</span>{{ end }} <span>{{ $prose | countwords | lang.FormatNumber 0 }} words</span>
+{{- range .GetTerms "tags" }} <a href="{{ .RelPermalink }}">#{{ .Title }}</a>{{ end }}
+{{- if .Draft }} <b>Draft</b>{{ end }}</p>

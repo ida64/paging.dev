@@ -38,7 +38,7 @@ Box classes, defined in `scripts/render-d2.py`: `start`, `end`, `cond` (diamond)
 
 - `hugo.toml`: title, author, URL, output settings.
 - `layouts/`: templates.
-- `assets/css/style.css`: all styling. Light by default; the header button switches to dark and the choice is saved in the browser.
+- `assets/css/style.css`: all styling. Text is set in Schibsted Grotesk, served from `static/fonts/`. Light by default; the header button switches to dark and the choice is saved in the browser.
 - `static/`: files served as is, including `CNAME` and the post samples.
 
 ## Deploy

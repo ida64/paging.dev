@@ -5,22 +5,22 @@
 </head>
 <body>
 <header>
-  <b><a href="/">{{ site.Title }}</a></b>
-  <nav>
-    <a href="/archives/">archives</a> |
-    <a href="/categories/">categories</a> |
-    <a href="/tags/">tags</a> |
-    <a href="/about/">about</a> |
-    <a href="/rss.xml">rss</a>
+  <a class="brand" href="/">{{ site.Title }}</a>
+  <nav aria-label="Main">
+    <ul>
+    {{- range slice "archives" "categories" "tags" "about" "search" }}
+      <li><a href="/{{ . }}/"{{ if eq $.RelPermalink (printf "/%s/" .) }} aria-current="page"{{ end }}>{{ . | title }}</a></li>
+    {{- end }}
+    </ul>
   </nav>
-  <button type="button" id="theme" hidden>dark</button>
+  <button type="button" id="theme" hidden><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 2.75a7.25 7.25 0 0 1 0 14.5z" fill="currentColor"/></svg></button>
 </header>
 <main>
 {{ block "main" . }}{{ end }}
 </main>
 <footer>
-  <form action="/search/"><label>Search: <input type="search" name="q"></label></form>
-  <p>© {{ now.Year }} {{ site.Params.author }} | <a href="{{ site.Params.github }}">github</a></p>
+  <span>© {{ now.Year }} {{ site.Params.author }}</span>
+  <nav aria-label="Elsewhere"><ul><li><a href="{{ site.Params.github }}">GitHub</a></li><li><a href="/rss.xml">RSS</a></li></ul></nav>
 </footer>
 {{- with resources.Get "js/theme.js" | minify | fingerprint }}
 <script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"></script>

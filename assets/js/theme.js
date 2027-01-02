@@ -1,9 +1,9 @@
 const root = document.documentElement;
 const button = document.getElementById('theme');
 
-// The label names the theme a click switches to.
+// The accessible name says which theme a click switches to.
 function label() {
-  button.textContent = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  button.title = `Switch to ${root.dataset.theme === 'dark' ? 'light' : 'dark'} theme`;
 }
 
 button.addEventListener('click', () => {

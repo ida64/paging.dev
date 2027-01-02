@@ -1,8 +1,14 @@
-{{- /* Context: dict "pages" Pages "start" int */ -}}
-<ol class="posts" start="{{ .start }}">
-{{- range .pages }}
-<li><a href="{{ .RelPermalink }}">{{ .Title }}</a>
-{{- range .GetTerms "categories" }} <small>(<a href="{{ .RelPermalink }}">{{ .Title }}</a>)</small>{{ end }}
-{{ partial "meta.html" . }}</li>
+{{- /* Context: Pages */ -}}
+<ul class="posts">
+{{- range . }}
+<li>
+<p class="meta"><time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "January 2, 2006" }}</time>
+{{- range .GetTerms "categories" }} <a href="{{ .RelPermalink }}">{{ .Title }}</a>{{ end }}
+{{- if .Draft }} <b>Draft</b>{{ end }}</p>
+<h2><a href="{{ .RelPermalink }}">{{ .Title }}</a></h2>
+{{- with .Description }}
+<p>{{ . }}</p>
 {{- end }}
-</ol>
+</li>
+{{- end }}
+</ul>

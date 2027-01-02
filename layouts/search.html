@@ -1,13 +1,14 @@
 {{ define "main" }}
 {{- $index := slice }}
 {{- range where site.RegularPages "Type" "post" }}
-{{- $index = $index | append (dict "title" .Title "url" .RelPermalink "date" (.Date.Format "2006-01-02") "text" (printf "%s %s %s" .Description (delimit .Params.tags " ") .Plain)) }}
+{{- $index = $index | append (dict "title" .Title "url" .RelPermalink "date" (.Date.Format "January 2, 2006") "text" (printf "%s %s %s" .Description (delimit .Params.tags " ") (.Plain | htmlUnescape))) }}
 {{- end }}
 {{- $json := $index | jsonify | resources.FromString "search.json" | fingerprint }}
 <h1>{{ .Title }}</h1>
 <noscript><p>Search needs JavaScript. Try the <a href="/archives/">archives</a>.</p></noscript>
+<form class="search" action="/search/"><input type="search" name="q" aria-label="Search posts"><button>Search</button></form>
 <p id="status" role="status"></p>
-<ol class="posts" id="results" data-index="{{ $json.RelPermalink }}"></ol>
+<ul class="posts" id="results" data-index="{{ $json.RelPermalink }}"></ul>
 {{- with resources.Get "js/search.js" | minify | fingerprint }}
 <script type="module" src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"></script>
 {{- end }}

@@ -18,6 +18,7 @@
 <meta property="og:url" content="{{ .Permalink }}">
 <meta property="og:image" content="{{ $image }}">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/fonts/schibsted-grotesk-normal.woff2" as="font" type="font/woff2" crossorigin>
 {{- with resources.Get "css/style.css" | minify | fingerprint }}
 <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">
 {{- end }}

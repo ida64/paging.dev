@@ -2,9 +2,9 @@
 <h1>{{ .Title }}</h1>
 {{- range (where site.RegularPages "Type" "post").GroupByDate "2006" }}
 <h2 id="year-{{ .Key }}">{{ .Key }}</h2>
-<ul>
+<ul class="index">
 {{- range .Pages }}
-<li><time>{{ .Date.Format "01-02" }}</time> <a href="{{ .RelPermalink }}">{{ .Title }}</a></li>
+<li><time>{{ .Date.Format "Jan 2" }}</time> <a href="{{ .RelPermalink }}">{{ .Title }}</a></li>
 {{- end }}
 </ul>
 {{- end }}

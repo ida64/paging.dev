@@ -1,7 +1,14 @@
 {{ define "main" }}
 {{- $p := .Paginate (where site.RegularPages "Type" "post") }}
-{{ partial "post-list.html" (dict "pages" $p.Pages "start" (add (mul (sub $p.PageNumber 1) $p.PagerSize) 1)) }}
+{{- if eq $p.PageNumber 1 }}
+<div class="intro">{{ .Content }}</div>
+{{- end }}
+{{ partial "post-list.html" $p.Pages }}
 {{- if gt $p.TotalPages 1 }}
-<p>{{ with $p.Prev }}<a href="{{ .URL }}" rel="prev">Prev</a> | {{ end }}{{ $p.PageNumber }}/{{ $p.TotalPages }}{{ with $p.Next }} | <a href="{{ .URL }}" rel="next">More</a>{{ end }}</p>
+<nav class="pages" aria-label="Pages">
+{{- with $p.Prev }}<a href="{{ .URL }}" rel="prev">Newer posts</a>{{ end }}
+<span>Page {{ $p.PageNumber }} of {{ $p.TotalPages }}</span>
+{{- with $p.Next }}<a href="{{ .URL }}" rel="next">Older posts</a>{{ end }}
+</nav>
 {{- end }}
 {{ end }}

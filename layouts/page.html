@@ -13,13 +13,12 @@
 {{ .Content }}
 </article>
 {{- if eq .Type "post" }}
-<hr>
-<nav aria-label="Adjacent posts">
-{{- with .NextInSection }}
-<p>Newer: <a href="{{ .RelPermalink }}" rel="next">{{ .Title }}</a></p>
-{{- end }}
+<nav class="adjacent" aria-label="Adjacent posts">
 {{- with .PrevInSection }}
-<p>Older: <a href="{{ .RelPermalink }}" rel="prev">{{ .Title }}</a></p>
+<a href="{{ .RelPermalink }}" rel="prev"><span>Older</span>{{ .Title }}</a>
+{{- end }}
+{{- with .NextInSection }}
+<a href="{{ .RelPermalink }}" rel="next"><span>Newer</span>{{ .Title }}</a>
 {{- end }}
 </nav>
 {{- end }}
